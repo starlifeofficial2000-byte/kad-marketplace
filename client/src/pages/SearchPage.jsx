@@ -1,48 +1,64 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../config/axios";
 import ProductCard from "../components/ProductCard";
 import categories from "../data/categories";
 import "./SearchPage.css";
 
 function SearchPage() {
+    const [searchParams, setSearchParams] = useSearchParams();
+
     const [products, setProducts] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const [keyword, setKeyword] = useState("");
-    const [category, setCategory] = useState("");
-    const [subcategory, setSubcategory] = useState("");
+    const [keyword, setKeyword] = useState(searchParams.get("keyword") || "");
+    const [category, setCategory] = useState(searchParams.get("category") || "");
+    const [subcategory, setSubcategory] = useState(searchParams.get("subcategory") || "");
 
-    const [condition, setCondition] = useState("");
-    const [region, setRegion] = useState("");
-    const [city, setCity] = useState("");
+    const [condition, setCondition] = useState(searchParams.get("condition") || "");
+    const [region, setRegion] = useState(searchParams.get("region") || "");
+    const [city, setCity] = useState(searchParams.get("city") || "");
 
-    const [minPrice, setMinPrice] = useState("");
-    const [maxPrice, setMaxPrice] = useState("");
+    const [minPrice, setMinPrice] = useState(searchParams.get("minPrice") || "");
+    const [maxPrice, setMaxPrice] = useState(searchParams.get("maxPrice") || "");
 
-    const [sort, setSort] = useState("newest");
+    const [sort, setSort] = useState(searchParams.get("sort") || "newest");
 
     const selectedCategory = categories.find(
         (item) => item.name === category
     );
 
-    const searchProducts = async () => {
+    const buildSearchParams = () => {
+        const values = {
+            keyword: keyword.trim(),
+            category,
+            subcategory,
+            condition,
+            region,
+            city,
+            minPrice,
+            maxPrice,
+            sort
+        };
+
+        return Object.fromEntries(
+            Object.entries(values).filter(
+                ([key, value]) =>
+                    value !== "" &&
+                    value !== null &&
+                    value !== undefined
+            )
+        );
+    };
+
+    const searchProducts = async (customParams = null) => {
         try {
             setLoading(true);
             setError("");
 
-            const params = {
-                keyword: keyword.trim(),
-                category,
-                subcategory,
-                condition,
-                region,
-                city,
-                minPrice,
-                maxPrice,
-                sort
-            };
+            const params = customParams || buildSearchParams();
 
             const res = await api.get(
                 "/products/search",
@@ -91,9 +107,16 @@ function SearchPage() {
         searchProducts();
     }, []);
 
+    const handleSearch = () => {
+        const params = buildSearchParams();
+        setSearchParams(params);
+        searchProducts(params);
+    };
+
     const handleKeyDown = (event) => {
         if (event.key === "Enter") {
-            searchProducts();
+            event.preventDefault();
+            handleSearch();
         }
     };
 
@@ -112,10 +135,8 @@ function SearchPage() {
         setMinPrice("");
         setMaxPrice("");
         setSort("newest");
-
-        setTimeout(() => {
-            searchProducts();
-        }, 0);
+        setSearchParams({});
+        searchProducts({ sort: "newest" });
     };
 
     return (
@@ -396,7 +417,7 @@ function SearchPage() {
                     <button
                         type="button"
                         className="search-button"
-                        onClick={searchProducts}
+                        onClick={handleSearch}
                         disabled={loading}
                     >
                         {loading
