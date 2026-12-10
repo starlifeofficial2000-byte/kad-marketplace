@@ -43,6 +43,38 @@ const Report = sequelize.define("Report", {
 
     },
 
+    adminNote: {
+
+        type: DataTypes.TEXT,
+
+        allowNull: true
+
+    },
+
+    actionTaken: {
+
+        type: DataTypes.STRING(40),
+
+        allowNull: true
+
+    },
+
+    resolvedBy: {
+
+        type: DataTypes.INTEGER,
+
+        allowNull: true
+
+    },
+
+    resolvedAt: {
+
+        type: DataTypes.DATE,
+
+        allowNull: true
+
+    },
+
     userId: {
 
         type: DataTypes.INTEGER,

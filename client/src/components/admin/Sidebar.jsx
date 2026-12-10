@@ -27,7 +27,11 @@ import {
     FaUserShield,
     FaKey,
     FaClipboardList,
-    FaHistory
+    FaHistory,
+    FaFlag,
+    FaStar,
+    FaSitemap,
+    FaIdCard
 } from "react-icons/fa";
 
 import "./Sidebar.css";
@@ -262,6 +266,34 @@ function Sidebar() {
             icon: <FaStore />,
             link: "/admin/stores",
             show: hasPermission("manage_stores")
+        },
+
+        {
+            title: "Verifications",
+            icon: <FaIdCard />,
+            link: "/admin/verifications",
+            show: hasPermission("manage_stores")
+        },
+
+        {
+            title: "Categories",
+            icon: <FaSitemap />,
+            link: "/admin/categories",
+            show: hasPermission("manage_categories")
+        },
+
+        {
+            title: "Reports",
+            icon: <FaFlag />,
+            link: "/admin/reports",
+            show: hasPermission("manage_reports")
+        },
+
+        {
+            title: "Reviews",
+            icon: <FaStar />,
+            link: "/admin/reviews",
+            show: hasPermission("manage_reviews")
         },
 
         {

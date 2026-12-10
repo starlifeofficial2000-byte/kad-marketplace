@@ -122,7 +122,10 @@ import Advertisements from "./pages/admin/Advertisements";
 import Payments from "./pages/admin/Payments";
 import PaymentDetails from "./pages/admin/PaymentDetails";
 
-import Reports from "./pages/admin/Reports";
+import ReportsPage from "./pages/admin/ReportsPage";
+import ReviewsPage from "./pages/admin/ReviewsPage";
+import CategoriesPage from "./pages/admin/CategoriesPage";
+import VerificationsPage from "./pages/admin/VerificationsPage";
 
 import Settings from "./pages/admin/Settings/Settings";
 
@@ -949,7 +952,28 @@ function App() {
                         <Route
                             path="reports"
                             element={
-                                <Reports />
+                                <ReportsPage />
+                            }
+                        />
+
+                        <Route
+                            path="reviews"
+                            element={
+                                <ReviewsPage />
+                            }
+                        />
+
+                        <Route
+                            path="categories"
+                            element={
+                                <CategoriesPage />
+                            }
+                        />
+
+                        <Route
+                            path="verifications"
+                            element={
+                                <VerificationsPage />
                             }
                         />
 

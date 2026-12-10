@@ -18,5 +18,6 @@ router.post(
 
 router.get("/admin",auth,admin,reportController.getAllReports);
 router.put("/admin/:id",auth,admin,reportController.updateReport);
+router.put("/admin/:id/action",auth,admin,reportController.takeAction);
 router.delete("/admin/:id",auth,admin,reportController.deleteReport);
 module.exports = router;

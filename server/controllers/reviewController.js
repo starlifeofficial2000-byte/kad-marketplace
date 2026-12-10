@@ -1,3 +1,4 @@
+const createAuditLog = require("../utils/auditLogger");
 const Review = require("../models/Review");
 const Product = require("../models/Product");
 const User = require("../models/User");
@@ -405,7 +406,10 @@ exports.deleteReview = async (req, res) => {
             String(req.user.id);
 
         const isAdmin =
-            req.user.role === "admin";
+            req.user.role === "admin" ||
+            (req.user.roles || []).some(
+                (role) => ["Admin", "Super Admin"].includes(role)
+            );
 
         if (!isOwner && !isAdmin) {
             return res.status(403).json({
@@ -435,4 +439,57 @@ exports.deleteReview = async (req, res) => {
         });
     }
 };
-exports.getAllReviews = async (req,res)=>{try{const rows=await Review.findAll({include:[{model:User,as:"buyer",attributes:["id","name","email"]},{model:Product,as:"product",attributes:["id","title","name","userId"]}],order:[["createdAt","DESC"]]});return res.json({success:true,reviews:rows.map(row=>{const item=row.toJSON();return {...item,buyerName:item.buyer?.name||"Unknown buyer",sellerName:item.product?.userId?`Seller #${item.product.userId}`:"Unknown seller",productTitle:item.product?.title||item.product?.name||"Deleted product",review:item.comment||""};})});}catch(error){console.error("ADMIN GET REVIEWS ERROR:",error);return res.status(500).json({success:false,message:"Unable to load reviews."});}};
+exports.getAllReviews = async (req, res) => {
+    try {
+        const rows = await Review.findAll({
+            include: [
+                { model: User, as: "buyer", attributes: ["id", "name", "email"] },
+                { model: Product, as: "product", attributes: ["id", "title", "userId"] }
+            ],
+            order: [["createdAt", "DESC"]]
+        });
+
+        const sellerIds = [...new Set(rows.map((row) => row.sellerId || row.product?.userId).filter(Boolean))];
+        const sellers = sellerIds.length
+            ? await User.findAll({ where: { id: sellerIds }, attributes: ["id", "name"] })
+            : [];
+        const sellerNames = new Map(sellers.map((seller) => [String(seller.id), seller.name]));
+
+        return res.json({
+            success: true,
+            reviews: rows.map((row) => {
+                const item = row.toJSON();
+                const sellerId = item.sellerId || item.product?.userId;
+                return {
+                    ...item,
+                    buyerName: item.buyer?.name || "Unknown buyer",
+                    sellerName: sellerNames.get(String(sellerId)) || (sellerId ? `Seller #${sellerId}` : "Unknown seller"),
+                    productTitle: item.product?.title || "Deleted product",
+                    review: item.comment || ""
+                };
+            })
+        });
+    } catch (error) {
+        console.error("ADMIN GET REVIEWS ERROR:", error);
+        return res.status(500).json({ success: false, message: "Unable to load reviews." });
+    }
+};
+
+exports.adminDeleteReview = async (req, res) => {
+    try {
+        const review = await Review.findByPk(req.params.id);
+
+        if (!review) {
+            return res.status(404).json({ success: false, message: "Review not found." });
+        }
+
+        const summary = `Deleted review #${review.id} (${review.rating}★) on product #${review.productId}`;
+        await review.destroy();
+        await createAuditLog(req.user.id, "REVIEW_DELETED", summary, req);
+
+        return res.json({ success: true, message: "Review deleted." });
+    } catch (error) {
+        console.error("ADMIN DELETE REVIEW ERROR:", error);
+        return res.status(500).json({ success: false, message: "Unable to delete review." });
+    }
+};

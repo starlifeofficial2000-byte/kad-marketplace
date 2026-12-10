@@ -13,7 +13,8 @@ import {
     FaClipboardList,
     FaBullhorn,
     FaQuestionCircle,
-    FaSignOutAlt
+    FaSignOutAlt,
+    FaCheckCircle
 } from "react-icons/fa";
 
 import Dashboard from "./Dashboard";
@@ -32,6 +33,7 @@ import Settings from "./Settings";
 import SellerLeads from "./SellerLeads";
 
 import SellerAnalytics from "./SellerAnalytics";
+import SellerVerification from "./SellerVerification";
 import "./SellerDashboard.css";
 
 function SellerDashboard() {
@@ -84,6 +86,14 @@ function SellerDashboard() {
                     <FaStore />
 
                     My Store
+
+                </button>
+
+                <button onClick={() => setPage("verification")}>
+
+                    <FaCheckCircle />
+
+                    Get Verified
 
                 </button>
 
@@ -188,6 +198,8 @@ function SellerDashboard() {
 {page === "store" && <MyStore />}
 
 {page === "subscription" && <Subscription />}
+
+{page === "verification" && <SellerVerification />}
 
 {page === "analytics" && <SellerAnalytics />}
 
