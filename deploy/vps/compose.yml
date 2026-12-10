@@ -1,0 +1,48 @@
+# KAD Marketplace on the shared VPS (next to DASA). Used by "stack deploy kad".
+# - kad-api: the Node API from server/ (settings: /etc/stack/apps/kad.env, same names as on Railway).
+#            Its database "kad" is in the shared MySQL (stack-mysql); "stack backup" saves it daily.
+# - kad-web: the built website; passes /api, /socket.io, /uploads, /sitemap.xml to kad-api.
+# Pictures stay on Cloudflare R2 (cdn.kadmarket.com).
+name: kad
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/vps/api.Dockerfile
+    image: kad-api:latest
+    container_name: kad-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      NODE_OPTIONS: --max-old-space-size=320
+    volumes:
+      - /etc/stack/apps/kad.env:/app/server/.env:ro
+      - uploads:/app/server/uploads
+      - backups:/app/server/backups
+    networks: [stack]
+    mem_limit: 512m
+    logging:
+      driver: local
+      options: { max-size: 10m, max-file: "3" }
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/vps/web.Dockerfile
+      additional_contexts:
+        settings: /etc/stack/apps/kad-web
+    image: kad-web:latest
+    container_name: kad-web
+    restart: unless-stopped
+    depends_on: [api]
+    networks: [stack]
+    mem_limit: 64m
+
+networks:
+  stack:
+    external: true
+
+volumes:
+  uploads:
+  backups:

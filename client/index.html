@@ -127,17 +127,13 @@
         /*
          * IMPORTANT:
          *
-         * Your frontend and backend are hosted separately.
-         *
-         * Backend:
-         * https://kad-marketplace-production.up.railway.app
-         *
-         * Therefore we request the settings from
-         * the backend directly.
+         * The website passes /api to the backend on the
+         * same address (kadmarket.com/api), so the settings
+         * are requested from the website's own address.
          */
 
         const API_BASE_URL =
-          "https://kad-marketplace-production.up.railway.app";
+          window.location.origin;
 
 
         const settingsUrl =
