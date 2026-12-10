@@ -1,0 +1,10 @@
+# Used only by the VPS build (deploy/vps). Keeps the build small and secrets out of images.
+.git
+**/node_modules
+**/.env
+**/.env.*
+!server/.env.example
+client/dist
+server/uploads
+server/backups
+*.zip
