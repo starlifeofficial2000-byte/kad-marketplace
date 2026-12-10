@@ -10,7 +10,7 @@ router.use(auth,admin);
 
 const controller=require("../controllers/categoryController");
 
-router.get("/",controller.getCategories);
+router.get("/",controller.getAdminCategories);
 
 router.post(
 

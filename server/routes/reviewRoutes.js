@@ -9,6 +9,7 @@ const controller = require("../controllers/reviewController");
 
 
 router.get("/admin", auth, admin, controller.getAllReviews);
+router.delete("/admin/:id", auth, admin, controller.adminDeleteReview);
 
 /* =========================================================
    CREATE REVIEW

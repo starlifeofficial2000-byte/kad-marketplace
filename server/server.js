@@ -2899,6 +2899,18 @@ app.use("/api/categories", publicCategoryRoutes);
 
 /* =========================================================
 
+   SELLER VERIFICATION (seller uploads + admin review queue)
+
+========================================================= */
+
+const sellerVerificationRoutes = require("./routes/sellerVerificationRoutes");
+
+app.use("/api/verification", sellerVerificationRoutes.sellerRouter);
+
+app.use("/api/admin/verifications", sellerVerificationRoutes.adminRouter);
+
+/* =========================================================
+
    ADMIN CATEGORIES
 
 ========================================================= */
@@ -3534,6 +3546,8 @@ const startServer =
             ============================================== */
 
             await sequelize.sync();
+
+            await require("./utils/ensureColumns")();
 
             console.log(
 
