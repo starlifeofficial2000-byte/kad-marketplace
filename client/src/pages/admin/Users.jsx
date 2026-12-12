@@ -25,6 +25,8 @@ function Users() {
 
     const [search, setSearch] = useState("");
 
+    const [tab, setTab] = useState("all");
+
     const [actionLoading, setActionLoading] = useState({});
 
     const [roleUpdating, setRoleUpdating] = useState({});
@@ -157,6 +159,26 @@ function Users() {
     };
 
 
+    const isStaffUser = (user) => {
+
+        if (!user) {
+            return false;
+        }
+
+        if (String(user.role || "").toLowerCase() === "admin") {
+            return true;
+        }
+
+        return getUserRoles(user).some((role) => {
+            const name = String(role?.name || "").trim().toLowerCase();
+            return name && !["user", "buyer", "seller"].includes(name);
+        });
+
+    };
+
+    const isBlockedUser = (user) =>
+        String(user?.status || "").toLowerCase() === "blocked";
+
     const calculateStats = (userList) => {
 
         const allUsers =
@@ -186,19 +208,7 @@ function Users() {
                 ).length,
 
             admins:
-                allUsers.filter((user) => {
-
-                    const primaryRole =
-                        getPrimaryRole(user);
-
-                    return (
-                        isAdminRole(
-                            primaryRole.name
-                        ) ||
-                        user.role === "admin"
-                    );
-
-                }).length
+                allUsers.filter(isStaffUser).length
 
         };
 
@@ -903,12 +913,20 @@ function Users() {
                     .toLowerCase();
 
 
+            const tabUsers =
+                users.filter((user) => {
+                    if (tab === "admins") return isStaffUser(user);
+                    if (tab === "blocked") return isBlockedUser(user);
+                    if (tab === "active") return !isBlockedUser(user);
+                    return true;
+                });
+
             if (!searchText) {
-                return users;
+                return tabUsers;
             }
 
 
-            return users.filter(
+            return tabUsers.filter(
                 (user) => {
 
                     const primaryRole =
@@ -961,7 +979,8 @@ function Users() {
 
         }, [
             users,
-            search
+            search,
+            tab
         ]);
 
 
@@ -1108,6 +1127,27 @@ function Users() {
                TABLE
             ================================================= */}
 
+            <div className="users-tabs" role="tablist">
+                {[
+                    ["all", "All Users", stats.total],
+                    ["active", "Active", stats.active],
+                    ["blocked", "Blocked", stats.blocked],
+                    ["admins", "Administrators", stats.admins]
+                ].map(([key, label, count]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === key}
+                        className={tab === key ? "users-tab active" : "users-tab"}
+                        onClick={() => setTab(key)}
+                    >
+                        {label}
+                        <span>{count}</span>
+                    </button>
+                ))}
+            </div>
+
             <div className="table-card">
 
                 <div className="table-header">
@@ -1115,7 +1155,12 @@ function Users() {
                     <div>
 
                         <h2>
-                            All Users
+                            {{
+                                all: "All Users",
+                                active: "Active Users",
+                                blocked: "Blocked Users",
+                                admins: "Administrators"
+                            }[tab]}
                         </h2>
 
                         <span>

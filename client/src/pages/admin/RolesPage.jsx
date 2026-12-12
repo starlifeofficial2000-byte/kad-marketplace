@@ -19,6 +19,8 @@ function RolesPage() {
 
     const [creating, setCreating] = useState(false);
 
+    const [editingRole, setEditingRole] = useState(null);
+
 
     /* =========================================
        LOAD ROLES
@@ -99,6 +101,50 @@ function RolesPage() {
     /* =========================================
        CREATE ROLE
     ========================================= */
+
+    const startEdit = (role) => {
+        setEditingRole(role);
+        setName(role.name || "");
+        setDescription(role.description || "");
+        document.querySelector(".admin-content")?.scrollTo?.({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const cancelEdit = () => {
+        setEditingRole(null);
+        setName("");
+        setDescription("");
+    };
+
+    const saveRole = async () => {
+
+        if (!editingRole) {
+            return createRole();
+        }
+
+        if (!name.trim()) {
+            alert("Role name is required.");
+            return;
+        }
+
+        try {
+            setCreating(true);
+
+            await api.put(`/roles/${editingRole.id}`, {
+                name: editingRole.isSystem ? editingRole.name : name.trim(),
+                description: description.trim()
+            });
+
+            cancelEdit();
+            await loadRoles();
+            alert("Role updated successfully.");
+        } catch (error) {
+            console.error("UPDATE ROLE ERROR:", error);
+            alert(error.response?.data?.message || "Unable to update role.");
+        } finally {
+            setCreating(false);
+        }
+    };
 
     const createRole = async () => {
 
@@ -341,6 +387,10 @@ function RolesPage() {
 
                         value={name}
 
+                        disabled={Boolean(editingRole?.isSystem)}
+
+                        title={editingRole?.isSystem ? "Built-in role names cannot be changed" : undefined}
+
                         onChange={(e) =>
 
                             setName(
@@ -385,7 +435,7 @@ function RolesPage() {
 
                     className="create-role-btn"
 
-                    onClick={createRole}
+                    onClick={saveRole}
 
                     disabled={creating}
 
@@ -397,15 +447,28 @@ function RolesPage() {
 
                             ?
 
-                            "Creating..."
+                            "Saving..."
 
                             :
 
-                            "+ Create Role"
+                            editingRole
+                                ? `Save Changes to ${editingRole.name}`
+                                : "+ Create Role"
 
                     }
 
                 </button>
+
+                {editingRole && (
+                    <button
+                        type="button"
+                        className="create-role-btn role-cancel-btn"
+                        onClick={cancelEdit}
+                        disabled={creating}
+                    >
+                        Cancel Edit
+                    </button>
+                )}
 
             </div>
 
@@ -587,6 +650,14 @@ function RolesPage() {
 
                                                 Manage Permissions
 
+                                            </button>
+
+
+                                            <button
+                                                className="edit-btn role-edit-btn"
+                                                onClick={() => startEdit(role)}
+                                            >
+                                                Edit
                                             </button>
 
 

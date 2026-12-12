@@ -753,3 +753,18 @@
         transition: none;
     }
 }
+
+/* Edit role */
+.role-cancel-btn {
+    margin-top: 10px;
+    background: #64748b !important;
+}
+
+.role-edit-btn {
+    background: #2563eb !important;
+    color: #ffffff !important;
+}
+
+.roles-table td button {
+    margin: 3px 4px 3px 0;
+}

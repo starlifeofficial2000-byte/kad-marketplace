@@ -792,6 +792,99 @@ exports.getAllUsers =
     exports.getUsers;
 
 /* =========================================================
+   EVERYTHING ELSE ADMINS SEE ON THE VIEW USER PAGE
+   Each part is loaded on its own so one failure does not
+   break the page.
+========================================================= */
+
+const loadUserExtras = async (userId) => {
+    const models = require("../models");
+    const order = [["createdAt", "DESC"]];
+
+    const attempt = async (fn, fallback) => {
+        try {
+            return await fn();
+        } catch (error) {
+            console.error("ADMIN USER EXTRA ERROR:", error.message);
+            return fallback;
+        }
+    };
+
+    const [
+        subscription,
+        payments,
+        promotionPayments,
+        promotions,
+        advertisements,
+        supportTickets,
+        reportsMade,
+        reviewsReceived,
+        reviewsWritten,
+        verification,
+        loginHistory,
+        securityAlerts,
+        wishlistCount
+    ] = await Promise.all([
+        attempt(async () => {
+            const row = await models.Subscription.findOne({
+                where: { userId },
+                order,
+                include: [{ model: models.SubscriptionPlan, as: "subscriptionPlan", required: false }]
+            });
+            if (!row) return null;
+            const json = row.toJSON();
+            json.plan = json.subscriptionPlan || null;
+            json.planName = json.plan?.name || null;
+            json.amount = json.plan?.price ?? null;
+            return json;
+        }, null),
+        attempt(() => models.Payment.findAll({ where: { userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.PromotionPayment.findAll({ where: { userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.ProductPromotion.findAll({ where: { sellerId: userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.Advertisement.findAll({ where: { userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.SupportTicket.findAll({ where: { userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.Report.findAll({ where: { userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.Review.findAll({ where: { sellerId: userId }, order, limit: 50, raw: true }), []),
+        attempt(() => models.Review.findAll({ where: { buyerId: userId }, order, limit: 50, raw: true }), []),
+        attempt(async () => {
+            const SellerVerification = require("../models/SellerVerification");
+            const row = await SellerVerification.findOne({
+                where: { userId },
+                order,
+                attributes: ["id", "fullName", "ghanaCardNumber", "status", "rejectionReason", "reviewedAt", "createdAt"],
+                raw: true
+            });
+            return row || null;
+        }, null),
+        attempt(() => models.LoginHistory.findAll({ where: { userId }, order, limit: 20, raw: true }), []),
+        attempt(() => models.SecurityAlert.findAll({ where: { userId }, order, limit: 20, raw: true }), []),
+        attempt(() => models.Wishlist.count({ where: { userId } }), 0)
+    ]);
+
+    const sum = (rows) =>
+        rows
+            .filter((row) => row.status === "Successful")
+            .reduce((total, row) => total + Number(row.amount || 0), 0);
+
+    return {
+        subscription,
+        payments,
+        promotionPayments,
+        promotions,
+        advertisements,
+        supportTickets,
+        reportsMade,
+        reviewsReceived,
+        reviewsWritten,
+        verification,
+        loginHistory,
+        securityAlerts,
+        wishlistCount,
+        totalSpent: sum(payments) + sum(promotionPayments)
+    };
+};
+
+/* =========================================================
    ADMIN - GET SINGLE USER
 ========================================================= */
 
@@ -872,18 +965,29 @@ exports.getUser = async (
                 ],
             });
 
+        const extra =
+            await loadUserExtras(
+                user.id
+            );
+
+        const plainSubscription =
+            extra.subscription ||
+            (subscription ? subscription.toJSON() : null);
+
+        const formatted = {
+            ...formatUser(user),
+            ...extra,
+            store,
+            products,
+            subscription: plainSubscription
+        };
+
         return res.json({
             success: true,
-
-            user:
-                formatUser(user),
-
+            user: formatted,
             store,
-
-            subscription,
-
+            subscription: plainSubscription,
             products,
-
             stats: {
                 totalProducts:
                     products.length,

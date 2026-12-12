@@ -19,12 +19,17 @@ function QuickActions() {
 
         {
             title: "Create Subscription",
-            path: "/admin/subscriptions/create"
+            path: "/admin/subscriptions/new"
         },
 
         {
-            title: "Create Advertisement",
-            path: "/admin/advertisements/create"
+            title: "Review Advertisements",
+            path: "/admin/advertisements"
+        },
+
+        {
+            title: "Answer Support Tickets",
+            path: "/admin/support"
         },
 
         {

@@ -27,6 +27,10 @@ const adminController = require(
     "../controllers/adminController"
 );
 
+const adminDashboardController = require(
+    "../controllers/adminDashboardController"
+);
+
 const adminUserController = require(
     "../controllers/adminUserController"
 );
@@ -84,20 +88,20 @@ const dashboard =
 
 const getStats =
     controllerHandler(
-        adminController.getStats,
-        "adminController.getStats"
+        adminDashboardController.getStats,
+        "adminDashboardController.getStats"
     );
 
 const getRevenue =
     controllerHandler(
-        adminController.getRevenue,
-        "adminController.getRevenue"
+        adminDashboardController.getRevenue,
+        "adminDashboardController.getRevenue"
     );
 
 const getRevenueChart =
     controllerHandler(
-        adminController.getRevenueChart,
-        "adminController.getRevenueChart"
+        adminDashboardController.getRevenueChart,
+        "adminDashboardController.getRevenueChart"
     );
 
 const getAdminActivitySummary =
@@ -323,6 +327,16 @@ router.get(
     Requires:
     view_audit_logs
 */
+
+router.get(
+    "/recent-activity",
+    auth,
+    checkPermission("view_analytics"),
+    controllerHandler(
+        adminDashboardController.getRecentActivity,
+        "adminDashboardController.getRecentActivity"
+    )
+);
 
 router.get(
     "/activity-summary",

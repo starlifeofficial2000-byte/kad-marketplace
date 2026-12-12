@@ -1,0 +1,128 @@
+/* =========================================================
+   ADMIN TABLES ON PHONES
+   Rows become cards. Labels come from useResponsiveTables.
+========================================================= */
+
+@media (max-width: 768px) {
+    .admin-content table.kad-stack-table {
+        display: block !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+
+    .admin-content table.kad-stack-table thead {
+        display: none !important;
+    }
+
+    .admin-content table.kad-stack-table tbody {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    .admin-content table.kad-stack-table tbody tr {
+        display: block !important;
+        width: 100% !important;
+        margin: 0 0 12px !important;
+        padding: 6px 12px !important;
+        background: var(--card-bg, #ffffff);
+        border: 1px solid rgba(148, 163, 184, 0.35) !important;
+        border-radius: 12px !important;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+        height: auto !important;
+    }
+
+    .admin-content table.kad-stack-table tbody td {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        width: 100% !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        padding: 8px 0 !important;
+        border: 0 !important;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+        text-align: right !important;
+        white-space: normal !important;
+        word-break: break-word;
+        overflow: visible !important;
+        position: static !important;
+    }
+
+    .admin-content table.kad-stack-table tbody td:last-child {
+        border-bottom: 0 !important;
+    }
+
+    .admin-content table.kad-stack-table tbody td::before {
+        content: attr(data-label);
+        flex: 0 0 38%;
+        max-width: 38%;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 600;
+        color: #64748b;
+        text-transform: none;
+    }
+
+    .admin-content table.kad-stack-table tbody td[data-label=""]::before {
+        display: none;
+    }
+
+    .admin-content table.kad-stack-table tbody td[data-label=""] {
+        justify-content: flex-start;
+    }
+
+    .admin-content table.kad-stack-table tbody td.kad-full-cell {
+        justify-content: center;
+        text-align: center !important;
+    }
+
+    .admin-content table.kad-stack-table tbody td.kad-full-cell::before {
+        display: none;
+    }
+
+    .admin-content table.kad-stack-table tbody td > * {
+        max-width: 100%;
+    }
+
+    /* Button groups wrap instead of running off the card */
+    .admin-content table.kad-stack-table tbody td:has(> button),
+    .admin-content table.kad-stack-table tbody td:has(> a > button) {
+        justify-content: flex-end;
+    }
+
+    .admin-content table.kad-stack-table tbody td:has(> button)::before {
+        flex-basis: 100%;
+        max-width: 100%;
+    }
+
+    .admin-content table.kad-stack-table tbody td button {
+        flex: 0 1 auto;
+        min-width: 0 !important;
+        width: auto !important;
+        white-space: nowrap;
+    }
+
+    .admin-content table.kad-stack-table tbody td > div,
+    .admin-content table.kad-stack-table tbody td > select {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    /* Wrappers no longer need sideways scrolling */
+    .admin-content .kad-stack-table-wrap,
+    .admin-content div:has(> table.kad-stack-table) {
+        overflow-x: visible !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+    }
+}
+
+[data-theme="dark"] .admin-content table.kad-stack-table tbody tr,
+.dark .admin-content table.kad-stack-table tbody tr {
+    --card-bg: #111827;
+}
