@@ -86,6 +86,64 @@ function AuditLogs() {
 
 
     /* ==========================================
+       EXPORT (Excel opens the .csv file; PDF uses
+       the browser's "Save as PDF" print option)
+    ========================================== */
+
+    const exportRows = () =>
+        filteredLogs.map((log) => [
+            log.createdAt ? new Date(log.createdAt).toLocaleString() : "",
+            log.admin?.name || log.adminName || "System",
+            log.admin?.email || "",
+            log.action || "",
+            log.entity || "",
+            log.entityId ?? "",
+            log.description || "",
+            log.ipAddress || ""
+        ]);
+
+    const EXPORT_HEADERS = ["Date", "Administrator", "Email", "Action", "Entity", "Entity ID", "Description", "IP Address"];
+
+    const exportExcel = () => {
+        const escape = (value) => `"${String(value).replace(/"/g, '""')}"`;
+        const lines = [EXPORT_HEADERS, ...exportRows()].map((row) => row.map(escape).join(","));
+        const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `kad-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    const exportPdf = () => {
+        const escapeHtml = (value) =>
+            String(value)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+        const rows = exportRows()
+            .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`)
+            .join("");
+        const win = window.open("", "_blank");
+        if (!win) {
+            alert("Please allow pop-ups to export the PDF.");
+            return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><title>KAD Audit Logs</title>
+            <style>body{font-family:Arial,sans-serif;font-size:11px}table{width:100%;border-collapse:collapse}
+            th,td{border:1px solid #ccc;padding:4px;text-align:left}th{background:#eee}</style></head>
+            <body><h2>KAD Marketplace Audit Logs</h2><p>Exported ${escapeHtml(new Date().toLocaleString())}</p>
+            <table><thead><tr>${EXPORT_HEADERS.map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+            <tbody>${rows}</tbody></table></body></html>`);
+        win.document.close();
+        win.focus();
+        win.print();
+    };
+
+    /* ==========================================
        SEARCH / FILTER
     ========================================== */
 
@@ -226,7 +284,9 @@ function AuditLogs() {
 
                     className="export-btn"
 
-                    disabled
+                    onClick={exportExcel}
+
+                    disabled={filteredLogs.length === 0}
 
                 >
 
@@ -239,7 +299,9 @@ function AuditLogs() {
 
                     className="export-btn"
 
-                    disabled
+                    onClick={exportPdf}
+
+                    disabled={filteredLogs.length === 0}
 
                 >
 

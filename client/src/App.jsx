@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 
 import api from "./config/axios";
+import SiteGate from "./components/SiteGate";
 
 /* ==========================================
    SEO
@@ -119,8 +120,6 @@ import HomepageBuilder from "./pages/admin/HomepageBuilder";
 
 import Advertisements from "./pages/admin/Advertisements";
 
-import Payments from "./pages/admin/Payments";
-import PaymentDetails from "./pages/admin/PaymentDetails";
 
 import ReportsPage from "./pages/admin/ReportsPage";
 import ReviewsPage from "./pages/admin/ReviewsPage";
@@ -404,6 +403,9 @@ function App() {
             ========================================== */}
 
             <BrowserRouter>
+
+                {/* Maintenance mode and guest browsing from Settings */}
+                <SiteGate />
 
                 <Routes>
 
@@ -713,30 +715,6 @@ function App() {
 
 
                     {/* =================================================
-                        ADMIN CONTACT MESSAGES
-                    ================================================= */}
-
-                    <Route
-                        path="/admin/contact-messages"
-                        element={
-                            <ContactMessages />
-                        }
-                    />
-
-
-                    {/* =================================================
-                        ADMIN SECURITY
-                    ================================================= */}
-
-                    <Route
-                        path="/admin/security"
-                        element={
-                            <SecurityCenter />
-                        }
-                    />
-
-
-                    {/* =================================================
                         ADMIN PANEL
                     ================================================= */}
 
@@ -827,6 +805,31 @@ function App() {
                             path="audit-logs"
                             element={
                                 <AuditLogs />
+                            }
+                        />
+
+                        <Route
+                            path="security"
+                            element={
+                                <SecurityCenter />
+                            }
+                        />
+
+                        <Route
+                            path="contact-messages"
+                            element={
+                                <ContactMessages />
+                            }
+                        />
+
+                        {/* Payments page removed: old links go to the dashboard */}
+                        <Route
+                            path="payments/*"
+                            element={
+                                <Navigate
+                                    to="/admin/dashboard"
+                                    replace
+                                />
                             }
                         />
 
@@ -922,25 +925,6 @@ function App() {
                             path="advertisements"
                             element={
                                 <Advertisements />
-                            }
-                        />
-
-
-                        {/* ==========================================
-                            PAYMENTS
-                        ========================================== */}
-
-                        <Route
-                            path="payments"
-                            element={
-                                <Payments />
-                            }
-                        />
-
-                        <Route
-                            path="payments/:id"
-                            element={
-                                <PaymentDetails />
                             }
                         />
 

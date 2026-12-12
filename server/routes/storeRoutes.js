@@ -9,6 +9,26 @@ const upload = require("../middleware/storeUpload");
 
 const storeController = require("../controllers/storeController");
 
+const { getMarketplaceSettings } = require("../services/marketplaceSettingsService");
+
+/* Settings > General > Allow Store Registration.
+   When it is off, new stores cannot be created. */
+const storeRegistrationOpen = async (req, res, next) => {
+    try {
+        const settings = await getMarketplaceSettings();
+        const value = settings?.store_registration_enabled;
+        if (value === false || value === 0 || value === "false") {
+            return res.status(403).json({
+                success: false,
+                message: "Opening new stores is currently turned off."
+            });
+        }
+    } catch (error) {
+        console.error("STORE REGISTRATION SETTING ERROR:", error.message);
+    }
+    return next();
+};
+
 
 /* ==========================================
    DEBUG CONTROLLER FUNCTIONS
@@ -42,7 +62,8 @@ router.get(
 
 router.post(
     "/my-store",
-    auth,
+        auth,
+    storeRegistrationOpen,
     sellerProfileComplete,
     storeController.createMyStore
 );

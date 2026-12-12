@@ -15,7 +15,6 @@ import {
     FaStore,
     FaCrown,
     FaBullhorn,
-    FaMoneyBillWave,
     FaLifeRing,
     FaCog,
     FaHome,
@@ -315,13 +314,6 @@ function Sidebar() {
             icon: <FaBullhorn />,
             link: "/admin/advertisements",
             show: hasPermission("manage_advertisements")
-        },
-
-        {
-            title: "Payments",
-            icon: <FaMoneyBillWave />,
-            link: "/admin/payments",
-            show: hasPermission("manage_payments")
         },
 
         {

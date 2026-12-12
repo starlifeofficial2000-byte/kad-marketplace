@@ -26,6 +26,7 @@ import {
 } from "react-icons/fa";
 
 import "./ViewUser.css";
+import UserDetailsSections from "./UserDetailsSections";
 import SERVER_URL from "../../config/server";
 
 
@@ -1406,6 +1407,8 @@ function ViewUser() {
 
             </div>
 
+
+            <UserDetailsSections user={user} />
 
             {/* ==========================================
                PRODUCTS

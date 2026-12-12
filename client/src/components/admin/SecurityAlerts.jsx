@@ -313,9 +313,8 @@ function SecurityAlerts() {
                                     `alert-card ${
 
                                         getRiskClass(
-
-                                            alert.riskLevel
-
+                                            alert.riskLevel ||
+                                            alert.level
                                         )
 
                                     }`
@@ -354,25 +353,14 @@ function SecurityAlerts() {
                                     </p>
 
 
-                                    <p>
-
-                                        <strong>
-
-                                            User:
-
-                                        </strong>{" "}
-
-                                        {
-
-                                            alert.user?.name ||
-
-                                            alert.userName ||
-
-                                            "Unknown"
-
-                                        }
-
-                                    </p>
+                                    {(alert.user?.name || alert.userName) && (
+                                        <p>
+                                            <strong>
+                                                User:
+                                            </strong>{" "}
+                                            {alert.user?.name || alert.userName}
+                                        </p>
+                                    )}
 
 
                                     <p>
@@ -384,11 +372,11 @@ function SecurityAlerts() {
                                         </strong>{" "}
 
                                         {
-
-                                            alert.riskLevel ||
-
-                                            "Unknown"
-
+                                            String(
+                                                alert.riskLevel ||
+                                                alert.level ||
+                                                "Unknown"
+                                            ).replace(/^./, (letter) => letter.toUpperCase())
                                         }
 
                                     </p>

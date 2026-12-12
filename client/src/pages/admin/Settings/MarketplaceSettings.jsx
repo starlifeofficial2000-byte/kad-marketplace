@@ -1,65 +1,125 @@
+/* =========================================================
+   MARKETPLACE SETTINGS
+   Every option here is enforced by the website:
+   - limits are checked when a product is posted or edited
+   - guest browsing sends signed-out visitors to Login
+   - product reviews hides the review form and refuses new ones
+========================================================= */
+
+const isOn = (value, fallback) => {
+    if (value === undefined || value === null || value === "") return fallback;
+    return value === true || value === "true";
+};
+
+
 function MarketplaceSettings({
     settings,
     handleChange
 }) {
 
-    /* =====================================================
-       SAFE VALUES
-    ===================================================== */
-
     const maxProductImages =
-        settings?.max_product_images || "5";
+        settings?.max_product_images ?? "5";
+
+    const maxProductPrice =
+        settings?.max_product_price ?? "1000000";
+
+    const maxProductsPerUser =
+        settings?.max_products_per_user ?? "0";
+
+    const allowProductPosting =
+        isOn(settings?.allow_product_posting, true);
 
     const requireProductApproval =
-        settings?.require_product_approval === "true" ||
-        settings?.require_product_approval === true;
+        isOn(settings?.require_product_approval, true);
 
-    const allowRegistration =
-        settings?.allow_registration !== "false" &&
-        settings?.allow_registration !== false;
+    const allowGuestBrowsing =
+        isOn(settings?.allow_guest_browsing, true);
+
+    const allowProductReviews =
+        isOn(settings?.allow_product_reviews, true);
 
 
-    /* =====================================================
-       NUMBER HANDLER
-    ===================================================== */
-
-    const updateNumber = (key, value) => {
+    const updateNumber = (key, value, max) => {
 
         if (value === "") {
             handleChange(key, "");
             return;
         }
 
-        const number = Number(value);
+        let number = Number(value);
 
-        if (Number.isNaN(number)) {
+        if (Number.isNaN(number) || number < 0) {
             return;
         }
 
-        handleChange(
-            key,
-            String(number)
-        );
+        if (max && number > max) {
+            number = max;
+        }
+
+        handleChange(key, String(number));
     };
 
-
-    /* =====================================================
-       BOOLEAN HANDLER
-    ===================================================== */
 
     const updateBoolean = (key, value) => {
-
-        handleChange(
-            key,
-            value ? "true" : "false"
-        );
-
+        handleChange(key, value ? "true" : "false");
     };
 
 
-    /* =====================================================
-       COMPONENT
-    ===================================================== */
+    const toggles = [
+        {
+            key: "allow_product_posting",
+            label: "Allow Product Posting",
+            help: "When off, sellers cannot post new products. Existing products stay online.",
+            checked: allowProductPosting
+        },
+        {
+            key: "require_product_approval",
+            label: "Require Product Approval",
+            help: "New products wait in Products for an administrator to approve them before buyers can see them.",
+            checked: requireProductApproval
+        }
+    ];
+
+    const visitorToggles = [
+        {
+            key: "allow_guest_browsing",
+            label: "Allow Guest Browsing",
+            help: "When off, visitors must sign in before they can browse products.",
+            checked: allowGuestBrowsing
+        },
+        {
+            key: "allow_product_reviews",
+            label: "Allow Product Reviews",
+            help: "When off, the review form is hidden on product pages and new reviews are refused.",
+            checked: allowProductReviews
+        }
+    ];
+
+
+    const renderToggle = (item) => (
+
+        <div className="toggle-setting" key={item.key}>
+
+            <div>
+                <strong>{item.label}</strong>
+                <p>{item.help}</p>
+            </div>
+
+            <label className="switch">
+                <input
+                    type="checkbox"
+                    checked={item.checked}
+                    onChange={(e) =>
+                        updateBoolean(item.key, e.target.checked)
+                    }
+                />
+                <span className="slider"></span>
+            </label>
+
+        </div>
+
+    );
+
 
     return (
 
@@ -84,8 +144,9 @@ function MarketplaceSettings({
                         </h2>
 
                         <p>
-                            Configure the core rules that control
-                            product listings and user registration.
+                            Rules for product listings, visitors and reviews.
+                            New accounts and new stores are switched on or off
+                            under General Settings.
                         </p>
 
                     </div>
@@ -96,17 +157,14 @@ function MarketplaceSettings({
 
 
             {/* =================================================
-                PRODUCT SETTINGS
+                PRODUCT LIMITS
             ================================================= */}
 
             <div className="settings-card">
 
                 <h3>
-                    Product Settings
+                    Product Limits
                 </h3>
-
-
-                {/* MAXIMUM PRODUCT IMAGES */}
 
                 <div className="form-group">
 
@@ -121,104 +179,76 @@ function MarketplaceSettings({
                         max="20"
                         value={maxProductImages}
                         onChange={(e) =>
-                            updateNumber(
-                                "max_product_images",
-                                e.target.value
-                            )
+                            updateNumber("max_product_images", e.target.value, 20)
                         }
                     />
 
                     <small>
-                        Maximum number of images a seller can
-                        upload for one product.
+                        How many pictures a seller can upload for one product (1 to 20).
                     </small>
 
                 </div>
 
+                <div className="form-group">
 
-                {/* PRODUCT APPROVAL */}
-
-                <div className="toggle-setting">
-
-                    <div>
-
-                        <strong>
-                            Require Product Approval
-                        </strong>
-
-                        <p>
-                            Products must be reviewed and approved
-                            by an administrator before they become
-                            publicly visible.
-                        </p>
-
-                    </div>
-
-                    <label className="switch">
-
-                        <input
-                            type="checkbox"
-                            checked={requireProductApproval}
-                            onChange={(e) =>
-                                updateBoolean(
-                                    "require_product_approval",
-                                    e.target.checked
-                                )
-                            }
-                        />
-
-                        <span className="slider"></span>
-
+                    <label htmlFor="max_product_price">
+                        Maximum Product Price (GH₵)
                     </label>
 
+                    <input
+                        id="max_product_price"
+                        type="number"
+                        min="0"
+                        value={maxProductPrice}
+                        onChange={(e) =>
+                            updateNumber("max_product_price", e.target.value)
+                        }
+                    />
+
+                    <small>
+                        Products priced above this are refused. 0 means no limit.
+                    </small>
+
                 </div>
+
+                <div className="form-group">
+
+                    <label htmlFor="max_products_per_user">
+                        Maximum Products Per Seller
+                    </label>
+
+                    <input
+                        id="max_products_per_user"
+                        type="number"
+                        min="0"
+                        value={maxProductsPerUser}
+                        onChange={(e) =>
+                            updateNumber("max_products_per_user", e.target.value)
+                        }
+                    />
+
+                    <small>
+                        A seller who reaches this number cannot post more products. 0 means no limit.
+                    </small>
+
+                </div>
+
+                {toggles.map(renderToggle)}
 
             </div>
 
 
             {/* =================================================
-                REGISTRATION SETTINGS
+                VISITORS AND REVIEWS
             ================================================= */}
 
             <div className="settings-card">
 
                 <h3>
-                    Registration Settings
+                    Visitors And Reviews
                 </h3>
 
-                <div className="toggle-setting">
-
-                    <div>
-
-                        <strong>
-                            Allow New Registration
-                        </strong>
-
-                        <p>
-                            Allow new users to create accounts
-                            on KAD Marketplace.
-                        </p>
-
-                    </div>
-
-                    <label className="switch">
-
-                        <input
-                            type="checkbox"
-                            checked={allowRegistration}
-                            onChange={(e) =>
-                                updateBoolean(
-                                    "allow_registration",
-                                    e.target.checked
-                                )
-                            }
-                        />
-
-                        <span className="slider"></span>
-
-                    </label>
-
-                </div>
+                {visitorToggles.map(renderToggle)}
 
             </div>
 
@@ -240,31 +270,11 @@ function MarketplaceSettings({
                     </strong>
 
                     <p>
-
-                        Sellers can upload up to{" "}
-
-                        <strong>
-                            {maxProductImages}
-                        </strong>{" "}
-
-                        images per product.
-
-                        Product approval is{" "}
-
-                        <strong>
-                            {requireProductApproval
-                                ? "required"
-                                : "not required"}
-                        </strong>.
-
-                        New user registration is{" "}
-
-                        <strong>
-                            {allowRegistration
-                                ? "enabled"
-                                : "disabled"}
-                        </strong>.
-
+                        Up to <strong>{maxProductImages || 5}</strong> images per product.
+                        {" "}Posting is <strong>{allowProductPosting ? "open" : "closed"}</strong>.
+                        {" "}Approval is <strong>{requireProductApproval ? "required" : "not required"}</strong>.
+                        {" "}Guests <strong>{allowGuestBrowsing ? "can" : "cannot"}</strong> browse.
+                        {" "}Reviews are <strong>{allowProductReviews ? "on" : "off"}</strong>.
                     </p>
 
                 </div>

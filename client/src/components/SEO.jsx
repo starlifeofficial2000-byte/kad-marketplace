@@ -238,6 +238,62 @@ function getCanonicalUrl(canonical) {
    GOOGLE ANALYTICS 4
 ========================================================= */
 
+/* =========================================================
+   GOOGLE TAG MANAGER
+========================================================= */
+
+function loadGoogleTagManager(containerId) {
+    const id = String(containerId || "").trim();
+
+    if (!/^GTM-[A-Z0-9]+$/i.test(id) || document.querySelector(`script[data-kad-gtm="${id}"]`)) {
+        return;
+    }
+
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
+    script.setAttribute("data-kad-gtm", id);
+    document.head.appendChild(script);
+}
+
+/* =========================================================
+   FACEBOOK (META) PIXEL
+========================================================= */
+
+function loadFacebookPixel(pixelId) {
+    const id = String(pixelId || "").trim();
+
+    if (!/^\d{5,20}$/.test(id) || window.fbq) {
+        return;
+    }
+
+    const fbq = function () {
+        if (fbq.callMethod) {
+            fbq.callMethod.apply(fbq, arguments);
+        } else {
+            fbq.queue.push(arguments);
+        }
+    };
+
+    fbq.push = fbq;
+    fbq.loaded = true;
+    fbq.version = "2.0";
+    fbq.queue = [];
+    window.fbq = fbq;
+    window._fbq = fbq;
+
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://connect.facebook.net/en_US/fbevents.js";
+    document.head.appendChild(script);
+
+    fbq("init", id);
+    fbq("track", "PageView");
+}
+
 function loadGoogleAnalytics(
     analyticsId
 ) {
@@ -868,6 +924,18 @@ function SEO({
             ) {
                 loadGoogleAnalytics(
                     analyticsId
+                );
+            }
+
+                        /* Google Tag Manager and Facebook Pixel from
+               Settings > Analytics (only when analytics is on) */
+            if (analyticsEnabled && rawSettings.analytics_enabled !== false) {
+                loadGoogleTagManager(
+                    rawSettings.google_tag_manager_id
+                );
+
+                loadFacebookPixel(
+                    rawSettings.facebook_pixel_id
                 );
             }
         };

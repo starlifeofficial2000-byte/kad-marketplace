@@ -703,3 +703,31 @@
         transition: none;
     }
 }
+.ticket-convo-heading {
+    margin: 24px 0 0;
+    font-size: 18px;
+}
+
+.ticket-support .status-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.ticket-support .status-box select {
+    padding: 9px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.ticket-support .user-card {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+    .ticket-support .ticket-grid {
+        grid-template-columns: 1fr 1fr !important;
+    }
+}

@@ -23,7 +23,7 @@ function GeneralSettings({
         settings?.support_phone || "";
 
     const defaultLanguage =
-        settings?.default_language || "English";
+        settings?.language || settings?.default_language || "English";
 
     const timezone =
         settings?.timezone || "Africa/Accra";
@@ -309,7 +309,7 @@ function GeneralSettings({
                         value={defaultLanguage}
                         onChange={(e) =>
                             updateSetting(
-                                "default_language",
+                                "language",
                                 e.target.value
                             )
                         }
@@ -393,6 +393,162 @@ function GeneralSettings({
 
                 </div>
 
+
+            </div>
+
+
+            {/* =================================================
+                ABOUT AND CONTACT
+            ================================================= */}
+
+            <div className="settings-card">
+
+                <h3>About And Contact</h3>
+
+                <div className="form-group">
+                    <label htmlFor="marketplace-description">
+                        Marketplace Description
+                    </label>
+                    <textarea
+                        id="marketplace-description"
+                        rows={3}
+                        value={settings?.marketplace_description || ""}
+                        onChange={(e) =>
+                            updateSetting(
+                                "marketplace_description",
+                                e.target.value
+                            )
+                        }
+                        placeholder="A short description of KAD Marketplace"
+                    />
+                    <small>
+                        Shown in the website footer and used as the
+                        search description when the SEO description is empty.
+                    </small>
+                </div>
+
+                <div className="form-group">
+                    <label htmlFor="business-address">
+                        Business Address
+                    </label>
+                    <input
+                        id="business-address"
+                        type="text"
+                        value={settings?.business_address || ""}
+                        onChange={(e) =>
+                            updateSetting(
+                                "business_address",
+                                e.target.value
+                            )
+                        }
+                        placeholder="e.g. Accra, Ghana"
+                    />
+                    <small>Shown on the Contact page and footer.</small>
+                </div>
+
+            </div>
+
+
+            {/* =================================================
+                SOCIAL LINKS
+            ================================================= */}
+
+            <div className="settings-card">
+
+                <h3>Social Media Links</h3>
+
+                {[
+                    ["facebook", "Facebook", "https://facebook.com/yourpage"],
+                    ["instagram", "Instagram", "https://instagram.com/yourpage"],
+                    ["tiktok", "TikTok", "https://tiktok.com/@yourpage"],
+                    ["x", "X (Twitter)", "https://x.com/yourpage"],
+                    ["whatsapp", "WhatsApp Number", "e.g. 233241234567"]
+                ].map(([key, label, placeholder]) => (
+                    <div className="form-group" key={key}>
+                        <label htmlFor={`social-${key}`}>
+                            {label}
+                        </label>
+                        <input
+                            id={`social-${key}`}
+                            type="text"
+                            value={settings?.[key] || ""}
+                            onChange={(e) =>
+                                updateSetting(
+                                    key,
+                                    e.target.value.trim()
+                                )
+                            }
+                            placeholder={placeholder}
+                        />
+                    </div>
+                ))}
+
+                <small>
+                    Links you fill in appear as icons in the website footer.
+                    Leave a box empty to hide that icon.
+                </small>
+
+            </div>
+
+
+            {/* =================================================
+                SITE ACCESS
+            ================================================= */}
+
+            <div className="settings-card">
+
+                <h3>Site Access</h3>
+
+                {[
+                    [
+                        "maintenance_mode",
+                        "Maintenance Mode",
+                        "Shows a \"we'll be back soon\" page to visitors. Admin staff can still sign in and use the site.",
+                        false
+                    ],
+                    [
+                        "registration_enabled",
+                        "Allow New Accounts",
+                        "When off, the Register page refuses new sign ups.",
+                        true
+                    ],
+                    [
+                        "store_registration_enabled",
+                        "Allow New Stores",
+                        "When off, users cannot open a new store. Existing stores keep working.",
+                        true
+                    ]
+                ].map(([key, label, help, fallback]) => {
+
+                    const raw = settings?.[key];
+
+                    const checked =
+                        raw === undefined || raw === null || raw === ""
+                            ? fallback
+                            : raw === true || raw === "true";
+
+                    return (
+                        <div className="toggle-setting" key={key}>
+                            <div>
+                                <strong>{label}</strong>
+                                <p>{help}</p>
+                            </div>
+                            <label className="switch">
+                                <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={(e) =>
+                                        updateSetting(
+                                            key,
+                                            e.target.checked ? "true" : "false"
+                                        )
+                                    }
+                                />
+                                <span className="slider"></span>
+                            </label>
+                        </div>
+                    );
+                })}
 
             </div>
 

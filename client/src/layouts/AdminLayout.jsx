@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 
 import Sidebar from "../components/admin/Sidebar";
@@ -5,8 +6,14 @@ import Header from "../components/admin/Header";
 
 import "./AdminLayout.css";
 import "./AdminResponsive.css";
+import "./AdminTablesMobile.css";
+import useResponsiveTables from "./useResponsiveTables";
 
 function AdminLayout() {
+
+    const contentRef = useRef(null);
+
+    useResponsiveTables(contentRef);
 
     const token = localStorage.getItem("token");
 
@@ -102,7 +109,7 @@ function AdminLayout() {
 
                 <Header />
 
-                <div className="admin-content">
+                <div className="admin-content" ref={contentRef}>
 
                     <Outlet />
 

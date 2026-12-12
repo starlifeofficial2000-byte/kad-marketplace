@@ -1114,3 +1114,59 @@
     }
 
 }
+/* =========================================================
+   USER TABS (All / Active / Blocked / Administrators)
+========================================================= */
+
+.users-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 0 0 16px;
+}
+
+.users-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.users-tab span {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #0f172a;
+    font-size: 12px;
+    text-align: center;
+}
+
+.users-tab.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.users-tab.active span {
+    background: rgba(255, 255, 255, 0.25);
+    color: #ffffff;
+}
+
+@media (max-width: 768px) {
+    .users-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .users-tab {
+        justify-content: space-between;
+    }
+}

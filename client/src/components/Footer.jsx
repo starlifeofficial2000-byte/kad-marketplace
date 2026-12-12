@@ -5,15 +5,72 @@ import {
     FaTiktok,
     FaYoutube,
     FaCcVisa,
-    FaCcMastercard
+    FaCcMastercard,
+    FaWhatsapp
 } from "react-icons/fa";
 
+import { FaXTwitter } from "react-icons/fa6";
+
+import { useEffect, useState } from "react";
+
 import { Link } from "react-router-dom";
+
+import api from "../config/axios";
 
 import "./Footer.css";
 
 
+/* Links from Admin > Settings > General. When a link is
+   not set there, the original link is used. */
+const DEFAULT_LINKS = {
+    facebook: "https://www.facebook.com/share/1DpozJZpu2/",
+    instagram: "https://www.instagram.com/paroemiagh?stkn=MWZidzFucHl1a21udw==",
+    tiktok: "https://www.tiktok.com/@kadmarket.com"
+};
+
+const toUrl = (value) => {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    return /^https?:\/\//i.test(text) ? text : `https://${text}`;
+};
+
+const toWhatsapp = (value) => {
+    const text = String(value || "").trim();
+    if (!text) return "";
+    if (/^https?:\/\//i.test(text)) return text;
+    const digits = text.replace(/[^0-9]/g, "");
+    return digits ? `https://wa.me/${digits}` : "";
+};
+
 function Footer() {
+
+    const [site, setSite] = useState({});
+
+    useEffect(() => {
+        let cancelled = false;
+        api.get("/settings/public")
+            .then((response) => {
+                if (!cancelled) {
+                    setSite(response.data?.settings || response.data || {});
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const name = site.marketplace_name || "KAD Marketplace";
+
+    const description =
+        site.marketplace_description ||
+        "Ghana's fastest growing online marketplace where buyers and sellers connect securely.";
+
+    const facebook = toUrl(site.facebook) || DEFAULT_LINKS.facebook;
+    const instagram = toUrl(site.instagram) || DEFAULT_LINKS.instagram;
+    const tiktok = toUrl(site.tiktok) || DEFAULT_LINKS.tiktok;
+    const xLink = toUrl(site.x);
+    const whatsapp = toWhatsapp(site.whatsapp);
 
     return (
 
@@ -29,13 +86,18 @@ function Footer() {
                 <div className="footer-about">
 
                     <h2>
-                        KAD Marketplace
+                        {name}
                     </h2>
 
                     <p>
-                        Ghana's fastest growing online marketplace
-                        where buyers and sellers connect securely.
+                        {description}
                     </p>
+
+                    {site.business_address && (
+                        <p className="footer-address">
+                            {site.business_address}
+                        </p>
+                    )}
 
 
                     {/* =================================================
@@ -47,7 +109,7 @@ function Footer() {
                         {/* Facebook */}
 
                         <a
-                            href="https://www.facebook.com/share/1DpozJZpu2/"
+                            href={facebook}
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="KAD Marketplace on Facebook"
@@ -60,7 +122,7 @@ function Footer() {
                         {/* Instagram */}
 
                         <a
-                            href="https://www.instagram.com/paroemiagh?stkn=MWZidzFucHl1a21udw=="
+                            href={instagram}
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="KAD Marketplace on Instagram"
@@ -73,7 +135,7 @@ function Footer() {
                         {/* TikTok */}
 
                         <a
-                            href="https://www.tiktok.com/@kadmarket.com"
+                            href={tiktok}
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="KAD Marketplace on TikTok"
@@ -107,6 +169,33 @@ function Footer() {
                         >
                             <FaYoutube />
                         </a>
+
+
+                        {/* X and WhatsApp, only when set in Settings */}
+
+                        {xLink && (
+                            <a
+                                href={xLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="KAD Marketplace on X"
+                                title="X"
+                            >
+                                <FaXTwitter />
+                            </a>
+                        )}
+
+                        {whatsapp && (
+                            <a
+                                href={whatsapp}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Chat with KAD Marketplace on WhatsApp"
+                                title="WhatsApp"
+                            >
+                                <FaWhatsapp />
+                            </a>
+                        )}
 
                     </div>
 
@@ -216,7 +305,7 @@ function Footer() {
 
             <div className="footer-bottom">
 
-                © 2026 KAD Marketplace. All Rights Reserved.
+                © {new Date().getFullYear()} {name}. All Rights Reserved.
 
             </div>
 

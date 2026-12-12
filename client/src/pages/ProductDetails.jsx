@@ -22,6 +22,19 @@ function ProductDetails() {
     const token = localStorage.getItem("token");
 
     const [product, setProduct] = useState(null);
+
+    /* Admin can switch reviews off in Settings > Marketplace */
+    const [reviewsEnabled, setReviewsEnabled] = useState(true);
+
+    useEffect(() => {
+        api.get("/settings/public")
+            .then((response) => {
+                if (response.data?.settings?.allow_product_reviews === false) {
+                    setReviewsEnabled(false);
+                }
+            })
+            .catch(() => {});
+    }, []);
     const [selectedImage, setSelectedImage] = useState("");
     const [relatedProducts, setRelatedProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -1262,7 +1275,7 @@ function ProductDetails() {
 
             <section className="product-lower-section">
 
-                {canReview && (
+                {canReview && reviewsEnabled && (
                     <div className="content-card">
 
                         <div className="content-card-header">

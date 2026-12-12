@@ -2320,6 +2320,22 @@ app.get(
 
 ========================================================= */
 
+/* =========================================================
+   AUTOMATIC ADMIN AUDIT LOG
+   Records successful admin changes for the Audit Logs page.
+========================================================= */
+
+app.use(
+    [
+        "/api/admin",
+        "/api/roles",
+        "/api/permissions",
+        "/api/backups",
+        "/api/advertisements"
+    ],
+    require("./middleware/autoAudit")
+);
+
 app.use(
 
     "/api/auth",
@@ -3548,6 +3564,8 @@ const startServer =
             await sequelize.sync();
 
             await require("./utils/ensureColumns")();
+
+            await require("./utils/homepageAutoShow")();
 
             console.log(
 

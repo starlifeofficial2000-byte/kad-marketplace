@@ -56,7 +56,7 @@ exports.sendTicketMessage = async (req, res) => {
     ticket.assignedAdminId = req.user.id;
     ticket.status = "Answered";
     await ticket.save();
-    await Notification.create({ userId: ticket.userId, title: "Support team replied", message: `There is a new reply to your support ticket: ${ticket.subject}`, type: "System", isRead: false });
+    await Notification.create({ userId: ticket.userId, title: "Support team replied", message: `There is a new reply to your support ticket: ${ticket.subject}`, type: "System", link: `/my-tickets/${ticket.id}`, isRead: false });
     return res.status(201).json({ success: true, message: "Reply sent.", data: row });
   } catch (error) {
     console.error("ADMIN SUPPORT MESSAGE ERROR", error);

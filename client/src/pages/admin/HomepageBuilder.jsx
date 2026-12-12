@@ -89,6 +89,22 @@ function HomepageBuilder() {
 
             </div>
 
+            {/* AUTOMATIC PROMOTIONS NOTE */}
+
+            {activeTab !== "hero" && (
+                <div className="builder-auto-note">
+                    {{
+                        featured: "Featured",
+                        trending: "Boost",
+                        recommended: "Express"
+                    }[activeTab]}{" "}
+                    promotions show on the homepage automatically as soon as the
+                    seller's payment goes through. No approval is needed. Untick the
+                    homepage box only if you need to hide one, and use the order
+                    box to change its position.
+                </div>
+            )}
+
             {/* CONTENT */}
             <div className="builder-content">
 

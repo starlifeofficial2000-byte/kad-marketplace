@@ -75,7 +75,7 @@ const DEFAULT_SETTINGS = {
     secondary_color: "#198754",
 
     max_product_images: "5",
-    max_products_per_user: "50",
+    max_products_per_user: "0",
     max_product_price: "1000000",
 
     promotion_price: "",
@@ -548,9 +548,9 @@ function Settings() {
 
                 max_products_per_user:
                     safeString(
-                        marketplace.maxProductsPerUser ??
+                                                marketplace.maxProductsPerUser ??
                         server.max_products_per_user,
-                        "50"
+                        "0"
                     ),
 
                 max_product_price:
@@ -1449,15 +1449,18 @@ function Settings() {
                             settings.max_product_images
                         ) || 5,
 
+                                        /* 0 means no limit */
                     maxProductsPerUser:
-                        Number(
-                            settings.max_products_per_user
-                        ) || 50,
+                        settings.max_products_per_user === "" ||
+                        Number.isNaN(Number(settings.max_products_per_user))
+                            ? 0
+                            : Math.max(0, Number(settings.max_products_per_user)),
 
                     maxProductPrice:
-                        Number(
-                            settings.max_product_price
-                        ) || 1000000,
+                        settings.max_product_price === "" ||
+                        Number.isNaN(Number(settings.max_product_price))
+                            ? 1000000
+                            : Math.max(0, Number(settings.max_product_price)),
 
                     promotionPrice:
                         Number(
@@ -1916,8 +1919,13 @@ function Settings() {
                     searchEngineIndexing:
                         settings.search_engine_indexing === "true",
 
-                    sitemapEnabled:
-                        settings.enable_sitemap === "true"
+                                        sitemapEnabled:
+                        settings.enable_sitemap === "true",
+
+                    /* Edits made on the SEO tab are kept in
+                       configuration.seo; they win over the
+                       values loaded when the page opened. */
+                    ...(settings.configuration?.seo || {})
 
                 };
 
@@ -2544,7 +2552,35 @@ function Settings() {
                 GENERAL
             ================================================= */}
 
-            <section className="settings-section">
+            {/* QUICK JUMP TO A SECTION */}
+
+            <nav className="settings-jump-nav" aria-label="Settings sections">
+                {[
+                    ["general", "General"],
+                    ["branding", "Branding"],
+                    ["marketplace", "Marketplace"],
+                    ["payment", "Payments"],
+                    ["email", "Email"],
+                    ["notifications", "Notifications"],
+                    ["security", "Security"],
+                    ["backup", "Backup"],
+                    ["seo", "SEO"],
+                    ["analytics", "Analytics"],
+                ].map(([id, label]) => (
+                    <a
+                        key={id}
+                        href={`#settings-${id}`}
+                        onClick={(event) => {
+                            event.preventDefault();
+                            document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        }}
+                    >
+                        {label}
+                    </a>
+                ))}
+            </nav>
+
+            <section className="settings-section" id="settings-general">
 
                 <GeneralSettings
                     settings={settings}
@@ -2558,7 +2594,7 @@ function Settings() {
                 BRANDING
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-branding">
 
                 <BrandingSettings
                     settings={settings}
@@ -2573,7 +2609,7 @@ function Settings() {
                 MARKETPLACE
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-marketplace">
 
                 <MarketplaceSettings
                     settings={settings}
@@ -2587,7 +2623,7 @@ function Settings() {
                 PAYMENT
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-payment">
 
                 <PaymentSettings
                     settings={settings}
@@ -2601,7 +2637,7 @@ function Settings() {
                 EMAIL
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-email">
 
                 <EmailSettings
                     settings={settings}
@@ -2615,7 +2651,7 @@ function Settings() {
                 NOTIFICATIONS
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-notifications">
 
                 <NotificationSettings
                     settings={settings}
@@ -2629,7 +2665,7 @@ function Settings() {
                 SECURITY
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-security">
 
                 <SecuritySettings
                     settings={settings}
@@ -2643,7 +2679,7 @@ function Settings() {
                 BACKUP
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-backup">
 
                 <BackupSettings
                     settings={settings}
@@ -2660,7 +2696,7 @@ function Settings() {
                 SEO
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-seo">
 
                 <SeoSettings
                     settings={settings}
@@ -2674,7 +2710,7 @@ function Settings() {
                 ANALYTICS
             ================================================= */}
 
-            <section className="settings-section">
+            <section className="settings-section" id="settings-analytics">
 
                 <AnalyticsSettings
                     settings={settings}

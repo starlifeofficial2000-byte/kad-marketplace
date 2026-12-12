@@ -19,7 +19,11 @@ const createAuditLog = async (
     entityId = null
 ) => {
 
-    try {
+        try {
+
+        if (req) {
+            req._audited = true;
+        }
 
         await AuditLog.create({
 
