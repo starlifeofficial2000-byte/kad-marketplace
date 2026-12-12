@@ -1,316 +1,114 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import api from "../config/axios";
-
+import SupportConversation from "../components/SupportConversation";
 import "./TicketDetails.css";
 
+/*
+    A user's support ticket: details plus the full conversation
+    with KAD Support. The user can reply until the ticket is closed.
+    New replies from support appear automatically.
+*/
 
 function TicketDetails() {
-
     const { id } = useParams();
-
     const [ticket, setTicket] = useState(null);
-
+    const [messages, setMessages] = useState([]);
     const [loading, setLoading] = useState(true);
-
+    const [sending, setSending] = useState(false);
     const [error, setError] = useState("");
 
+    const loadTicket = useCallback(async (quiet = false) => {
+        try {
+            if (!quiet) setLoading(true);
 
-    /* ==========================================
-       LOAD TICKET
-    ========================================== */
+            const [ticketResponse, messagesResponse] = await Promise.all([
+                api.get(`/support/${id}`),
+                api.get(`/support/${id}/messages`)
+            ]);
 
-    useEffect(() => {
-
-        loadTicket();
-
+            setTicket(ticketResponse.data?.ticket || ticketResponse.data?.data || ticketResponse.data);
+            setMessages(messagesResponse.data?.messages || []);
+            setError("");
+        } catch (loadError) {
+            if (!quiet) {
+                setError(loadError.response?.data?.message || "Failed to load support ticket.");
+            }
+        } finally {
+            if (!quiet) setLoading(false);
+        }
     }, [id]);
 
+    useEffect(() => {
+        loadTicket();
+        const timer = setInterval(() => loadTicket(true), 15000);
+        return () => clearInterval(timer);
+    }, [loadTicket]);
 
-    const loadTicket = async () => {
-
+    const sendReply = async (message) => {
         try {
-
-            setLoading(true);
-
-            setError("");
-
-
-            const response = await api.get(
-                `/support/${id}`
-            );
-
-
-            console.log(
-                "TICKET RESPONSE:",
-                response.data
-            );
-
-
-            /*
-                Supports different backend response formats
-            */
-
-            const ticketData =
-
-                response.data?.ticket ||
-
-                response.data?.data ||
-
-                response.data;
-
-
-            setTicket(ticketData);
-
+            setSending(true);
+            await api.post(`/support/${id}/messages`, { message });
+            await loadTicket(true);
+            return true;
+        } catch (sendError) {
+            alert(sendError.response?.data?.message || "Failed to send your reply.");
+            return false;
+        } finally {
+            setSending(false);
         }
-
-        catch (error) {
-
-            console.error(
-
-                "LOAD TICKET ERROR:",
-
-                error.response?.data || error.message
-
-            );
-
-
-            setError(
-
-                error.response?.data?.message ||
-
-                "Failed to load support ticket."
-
-            );
-
-        }
-
-        finally {
-
-            setLoading(false);
-
-        }
-
     };
 
-
-    /* ==========================================
-       LOADING
-    ========================================== */
-
     if (loading) {
-
         return (
-
             <div className="ticket-details">
-
-                <h2>
-
-                    Loading Ticket...
-
-                </h2>
-
+                <h2>Loading Ticket...</h2>
             </div>
-
         );
-
     }
 
-
-    /* ==========================================
-       ERROR
-    ========================================== */
-
-    if (error) {
-
+    if (error || !ticket) {
         return (
-
             <div className="ticket-details">
-
                 <div className="ticket-card">
-
-                    <h2>
-
-                        {error}
-
-                    </h2>
-
+                    <h2>{error || "Ticket not found."}</h2>
+                    <Link to="/my-tickets">Back to my tickets</Link>
                 </div>
-
             </div>
-
         );
-
     }
-
-
-    /* ==========================================
-       NOT FOUND
-    ========================================== */
-
-    if (!ticket) {
-
-        return (
-
-            <div className="ticket-details">
-
-                <h2>
-
-                    Ticket not found.
-
-                </h2>
-
-            </div>
-
-        );
-
-    }
-
 
     return (
-
         <div className="ticket-details">
-
             <div className="ticket-card">
+                <Link to="/my-tickets" className="ticket-back-link">← My tickets</Link>
 
-
-                <h1>
-
-                    {ticket.subject || "Support Ticket"}
-
-                </h1>
-
-
-                {/* TICKET INFORMATION */}
+                <h1>{ticket.subject || "Support Ticket"}</h1>
 
                 <div className="ticket-info">
-
-
+                    <p><strong>Category:</strong> {ticket.category || "-"}</p>
+                    <p><strong>Priority:</strong> {ticket.priority || "-"}</p>
                     <p>
-
-                        <strong>Category:</strong>
-
-                        {ticket.category || "-"}
-
-                    </p>
-
-
-                    <p>
-
-                        <strong>Priority:</strong>
-
-                        {ticket.priority || "-"}
-
-                    </p>
-
-
-                    <p>
-
-                        <strong>Status:</strong>
-
-                        <span
-                            className={`status ${
-                                ticket.status
-                                    ? ticket.status.toLowerCase()
-                                    : ""
-                            }`}
-                        >
-
+                        <strong>Status:</strong>{" "}
+                        <span className={`status ${ticket.status ? ticket.status.toLowerCase() : ""}`}>
                             {ticket.status || "Unknown"}
-
                         </span>
-
                     </p>
-
-
-                    <p>
-
-                        <strong>Created:</strong>
-
-                        {
-
-                            ticket.createdAt
-
-                                ?
-
-                                new Date(
-                                    ticket.createdAt
-                                ).toLocaleString()
-
-                                :
-
-                                "-"
-
-                        }
-
-                    </p>
-
-
+                    <p><strong>Created:</strong> {ticket.createdAt ? new Date(ticket.createdAt).toLocaleString() : "-"}</p>
                 </div>
 
+                <h2 className="ticket-convo-title">Conversation</h2>
 
-                {/* USER MESSAGE */}
-
-                <div className="message-box">
-
-                    <h2>
-
-                        Your Message
-
-                    </h2>
-
-                    <p>
-
-                        {ticket.message || "-"}
-
-                    </p>
-
-                </div>
-
-
-                {/* ADMIN REPLY */}
-
-                <div className="reply-box">
-
-                    <h2>
-
-                        Admin Reply
-
-                    </h2>
-
-
-                    {
-
-                        ticket.adminReply
-
-                            ?
-
-                            <p>
-
-                                {ticket.adminReply}
-
-                            </p>
-
-                            :
-
-                            <p className="waiting">
-
-                                No reply yet.
-
-                            </p>
-
-                    }
-
-                </div>
-
-
+                <SupportConversation
+                    messages={messages}
+                    side="user"
+                    closed={ticket.status === "Closed"}
+                    onSend={sendReply}
+                    sending={sending}
+                />
             </div>
-
         </div>
-
     );
-
 }
-
 
 export default TicketDetails;
