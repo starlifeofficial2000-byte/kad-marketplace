@@ -2320,6 +2320,22 @@ app.get(
 
 ========================================================= */
 
+/* =========================================================
+   AUTOMATIC ADMIN AUDIT LOG
+   Records successful admin changes for the Audit Logs page.
+========================================================= */
+
+app.use(
+    [
+        "/api/admin",
+        "/api/roles",
+        "/api/permissions",
+        "/api/backups",
+        "/api/advertisements"
+    ],
+    require("./middleware/autoAudit")
+);
+
 app.use(
 
     "/api/auth",

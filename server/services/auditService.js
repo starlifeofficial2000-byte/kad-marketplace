@@ -49,6 +49,10 @@ const createAuditLog = async ({
         }
 
 
+        if (req) {
+            req._audited = true;
+        }
+
         const log = await AuditLog.create({
 
             adminId,
