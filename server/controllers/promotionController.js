@@ -14,6 +14,8 @@ const {
    PROMOTION CONFIGURATION
 =========================================================== */
 
+const { getPromotionPrices } = require("../services/promotionPrices");
+
 const PROMOTION_CONFIG = {
     Boost: {
         days: 3,
@@ -86,8 +88,10 @@ async function getUserPlan(userId) {
    PROMOTION PRICE
 =========================================================== */
 
-function getPromotionPrice(plan, promotionType) {
-    const defaultPrices = {
+/* Admin sets these on Admin > Plans & Prices
+   (defaults: Feature 20, Boost 10, Express 15). */
+function getPromotionPrice(plan, promotionType, adminPrices) {
+    const defaultPrices = adminPrices || {
         Boost: 10,
         Feature: 20,
         Express: 15
@@ -512,7 +516,8 @@ exports.initializePromotion = async (req, res) => {
         const amount =
             getPromotionPrice(
                 plan,
-                promotionType
+                promotionType,
+                await getPromotionPrices()
             );
 
         if (!amount || amount <= 0) {

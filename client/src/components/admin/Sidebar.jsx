@@ -30,7 +30,8 @@ import {
     FaFlag,
     FaStar,
     FaSitemap,
-    FaIdCard
+    FaIdCard,
+    FaGift
 } from "react-icons/fa";
 
 import "./Sidebar.css";
@@ -299,6 +300,13 @@ function Sidebar() {
             title: "Subscriptions",
             icon: <FaCrown />,
             link: "/admin/subscriptions",
+            show: hasPermission("manage_subscriptions")
+        },
+
+        {
+            title: "Plans & Prices",
+            icon: <FaGift />,
+            link: "/admin/plans-prices",
             show: hasPermission("manage_subscriptions")
         },
 

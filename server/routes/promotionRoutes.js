@@ -10,6 +10,16 @@ const promotionController =
 
 
 /* ==========================================
+   PROMOTION PRICES (set by admin)
+========================================== */
+
+router.get("/prices", async (req, res) => {
+    const { getPromotionPrices } = require("../services/promotionPrices");
+    return res.json({ success: true, prices: await getPromotionPrices() });
+});
+
+
+/* ==========================================
    INITIALIZE PROMOTION
 ========================================== */
 
