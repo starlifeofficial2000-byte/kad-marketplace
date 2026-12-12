@@ -113,6 +113,7 @@ import Stores from "./pages/admin/Stores";
 import AdminReviewProduct from "./pages/AdminReviewProduct";
 
 import SubscriptionPlans from "./pages/admin/SubscriptionPlans";
+import PlansAndPrices from "./pages/admin/PlansAndPrices";
 import CreateSubscriptionPlan from "./pages/admin/CreateSubscriptionPlan";
 import EditSubscription from "./pages/admin/EditSubscription";
 
@@ -887,6 +888,13 @@ function App() {
                             path="subscriptions"
                             element={
                                 <SubscriptionPlans />
+                            }
+                        />
+
+                        <Route
+                            path="plans-prices"
+                            element={
+                                <PlansAndPrices />
                             }
                         />
 

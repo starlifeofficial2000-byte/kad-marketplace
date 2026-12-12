@@ -583,4 +583,21 @@ router.get(
    EXPORT
 ========================================================= */
 
+/* ==========================================
+   PLANS & PRICES
+   Give a plan without payment; edit promotion prices
+========================================== */
+
+const adminPlanGrantController = require(
+    "../controllers/adminPlanGrantController"
+);
+
+router.get("/plan-grants", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.overview);
+router.get("/plan-grants/users", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.searchUsers);
+router.post("/plan-grants", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.grant);
+router.put("/plan-grants/:id/end", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.end);
+router.get("/promotion-prices", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.getPrices);
+router.put("/promotion-prices", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.updatePrices);
+
+
 module.exports = router;

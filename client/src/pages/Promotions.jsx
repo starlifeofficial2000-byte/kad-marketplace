@@ -11,6 +11,13 @@ function Promotions() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [promotingId, setPromotingId] = useState(null);
+    const [prices, setPrices] = useState(null);
+
+    useEffect(() => {
+        api.get("/promotions/prices")
+            .then((response) => setPrices(response.data?.prices || null))
+            .catch(() => {});
+    }, []);
 
     const getImageUrl = (image) => {
 
@@ -339,6 +346,12 @@ function Promotions() {
                                     </span>
 
                                 </div>
+
+                                {prices && (
+                                    <p className="promotion-prices-note">
+                                        Without plan credits: Boost GH₵{prices.Boost} · Feature GH₵{prices.Feature} · Express GH₵{prices.Express}
+                                    </p>
+                                )}
 
                                 <div className="promotion-buttons">
 
