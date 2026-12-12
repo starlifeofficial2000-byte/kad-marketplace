@@ -3549,6 +3549,8 @@ const startServer =
 
             await require("./utils/ensureColumns")();
 
+            await require("./utils/homepageAutoShow")();
+
             console.log(
 
                 "✅ Database Synced Successfully"

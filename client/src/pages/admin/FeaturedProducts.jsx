@@ -517,9 +517,9 @@ function FeaturedProducts() {
                     </h2>
 
                     <p>
-                        Manage approved paid Featured
-                        promotions and choose which ones
-                        appear on the homepage.
+                        Paid Featured promotions appear on the
+                        homepage automatically. Untick one only
+                        if you need to hide it.
                     </p>
 
                 </div>
@@ -546,12 +546,12 @@ function FeaturedProducts() {
                 <div className="no-products">
 
                     <h3>
-                        No approved featured products found.
+                        No featured products right now.
                     </h3>
 
                     <p>
-                        Paid and approved Featured
-                        promotions will appear here.
+                        Featured promotions appear here as soon
+                        as a seller pays for them.
                     </p>
 
                 </div>

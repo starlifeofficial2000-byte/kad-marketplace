@@ -354,9 +354,8 @@ async function createProductPromotion({
             startDate: startsAt,
             endDate: expiresAt,
 
-            // Admin controls homepage visibility.
-            showOnHomepage:
-                existingPromotion.showOnHomepage,
+            // A paid promotion shows on the homepage automatically.
+            showOnHomepage: true,
 
             homepageOrder:
                 existingPromotion.homepageOrder || 0
@@ -376,8 +375,9 @@ async function createProductPromotion({
             startDate: startsAt,
             endDate: expiresAt,
 
-            // Admin must manually enable homepage visibility.
-            showOnHomepage: false,
+            // A paid promotion shows on the homepage automatically,
+            // no admin approval needed. Admins can still hide one.
+            showOnHomepage: true,
 
             homepageOrder: 0
         });
