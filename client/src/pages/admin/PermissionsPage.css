@@ -1024,3 +1024,34 @@
         transition: none;
     }
 }
+
+/* Roles that have each permission */
+.permission-role-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.permission-role-chip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.permission-role-none {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.permission-builtin {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 700;
+}

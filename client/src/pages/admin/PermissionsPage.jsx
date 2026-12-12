@@ -776,6 +776,8 @@ function PermissionsPage() {
 
                             value={formData.name}
 
+                            disabled={Boolean(editingPermission?.builtIn)}
+
                             onChange={handleChange}
 
                         />
@@ -980,9 +982,7 @@ function PermissionsPage() {
                             </th>
 
                             <th>
-
-                                Created
-
+                                Roles With It
                             </th>
 
                             <th>
@@ -1070,25 +1070,13 @@ function PermissionsPage() {
 
 
                                             <td>
-
-                                                {
-
-                                                    permission.createdAt
-
-                                                        ?
-
-                                                        new Date(
-
-                                                            permission.createdAt
-
-                                                        ).toLocaleDateString()
-
-                                                        :
-
-                                                        "-"
-
-                                                }
-
+                                                <div className="permission-role-chips">
+                                                    {(permission.roles || []).length === 0
+                                                        ? <span className="permission-role-none">No role yet</span>
+                                                        : permission.roles.map((role) => (
+                                                            <span key={role.id} className="permission-role-chip">{role.name}</span>
+                                                        ))}
+                                                </div>
                                             </td>
 
 
@@ -1113,23 +1101,25 @@ function PermissionsPage() {
                                                 </button>
 
 
-                                                <button
-
-                                                    className="delete-btn"
-
-                                                    onClick={() =>
-
-                                                        deletePermission(
-                                                            permission
-                                                        )
-
-                                                    }
-
-                                                >
-
-                                                    Delete
-
-                                                </button>
+                                                {permission.builtIn ? (
+                                                    <span
+                                                        className="permission-builtin"
+                                                        title="The website relies on this permission, so it cannot be renamed or deleted."
+                                                    >
+                                                        Built-in
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        className="delete-btn"
+                                                        onClick={() =>
+                                                            deletePermission(
+                                                                permission
+                                                            )
+                                                        }
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                )}
 
                                             </td>
 

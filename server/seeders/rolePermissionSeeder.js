@@ -367,6 +367,13 @@ async function seedRolesAndPermissions() {
             },
 
 
+            /* ANALYTICS */
+
+            {
+                name: "view_analytics",
+                description: "View dashboard statistics and revenue"
+            },
+
             /* DATABASE MANAGEMENT */
 
             {
@@ -468,7 +475,9 @@ async function seedRolesAndPermissions() {
         });
 
 
-        if (admin) {
+        /* Defaults only for a new or empty role: changes made by admins
+           in the Roles page are kept across restarts and deploys. */
+        if (admin && (await admin.countPermissions()) === 0) {
 
             await admin.setPermissions(
 
@@ -545,7 +554,9 @@ async function seedRolesAndPermissions() {
         });
 
 
-        if (moderator) {
+        /* Defaults only for a new or empty role: changes made by admins
+           in the Roles page are kept across restarts and deploys. */
+        if (moderator && (await moderator.countPermissions()) === 0) {
 
             await moderator.setPermissions(
 
@@ -587,7 +598,9 @@ async function seedRolesAndPermissions() {
         });
 
 
-        if (support) {
+        /* Defaults only for a new or empty role: changes made by admins
+           in the Roles page are kept across restarts and deploys. */
+        if (support && (await support.countPermissions()) === 0) {
 
             await support.setPermissions(
 
@@ -621,7 +634,9 @@ async function seedRolesAndPermissions() {
         });
 
 
-        if (finance) {
+        /* Defaults only for a new or empty role: changes made by admins
+           in the Roles page are kept across restarts and deploys. */
+        if (finance && (await finance.countPermissions()) === 0) {
 
             await finance.setPermissions(
 
@@ -656,7 +671,9 @@ async function seedRolesAndPermissions() {
         });
 
 
-        if (advertisementManager) {
+        /* Defaults only for a new or empty role: changes made by admins
+           in the Roles page are kept across restarts and deploys. */
+        if (advertisementManager && (await advertisementManager.countPermissions()) === 0) {
 
             await advertisementManager.setPermissions(
 
@@ -677,6 +694,32 @@ async function seedRolesAndPermissions() {
 
 
         console.log("====================================");
+
+        /* =====================================
+           NEW PERMISSIONS FOR EXISTING ROLES
+           view_analytics powers the admin dashboard
+           cards; give it to Admin and Finance once.
+        ===================================== */
+
+        const analyticsPermission = allPermissions.find(
+            (permission) => permission.name === "view_analytics"
+        );
+
+        if (analyticsPermission) {
+
+            for (const roleName of ["Admin", "Finance"]) {
+
+                const role = await Role.findOne({
+                    where: { name: roleName }
+                });
+
+                if (role && !(await role.hasPermission(analyticsPermission))) {
+                    await role.addPermission(analyticsPermission);
+                }
+
+            }
+
+        }
 
         console.log("✅ Roles & Permissions Assigned");
 
