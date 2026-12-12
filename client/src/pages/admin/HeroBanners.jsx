@@ -779,6 +779,12 @@ function HeroBanners() {
                                 onChange={handleImage}
                             />
 
+                            <small style={{ display: "block", color: "#64748b", marginTop: 4 }}>
+                                Best size: 1920 × 600 px (wide). The whole picture is always shown;
+                                other shapes get a soft blurred background. On phones the title and
+                                button show under the picture.
+                            </small>
+
                             {/* SELECTED FILE */}
 
                             {image && (

@@ -1,168 +1,389 @@
-.banner-slider {
+/* =========================================================
+   HOMEPAGE HERO BANNER
+   Best upload size: 1920 x 600 px (wide, 16:5).
+   Other shapes still show in full, on a blurred backdrop.
+========================================================= */
+
+.hero-banner {
+    --hero-radius: 18px;
+    --hero-accent: #ff6b00;
     width: 100%;
-    margin: 20px 0;
+    max-width: 1440px;
+    margin: 20px auto;
     padding: 0 20px;
     box-sizing: border-box;
 }
 
-.banner-container {
+.hero-banner-frame {
     position: relative;
     width: 100%;
-    min-height: 380px;
+    aspect-ratio: 16 / 5;
+    max-height: 520px;
+    min-height: 220px;
     overflow: hidden;
-    border-radius: 16px;
-    background: #1e293b;
+    border-radius: var(--hero-radius);
+    background: #0f172a;
+    box-shadow: 0 18px 40px -18px rgba(15, 23, 42, 0.45), 0 2px 6px rgba(15, 23, 42, 0.08);
+    isolation: isolate;
+    outline: none;
 }
 
-.banner-image {
-    width: 100%;
-    height: 380px;
-    object-fit: cover;
-    display: block;
+.hero-banner-frame:focus-visible {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--hero-accent);
 }
 
-.banner-overlay {
+/* ---------- slides ---------- */
+
+.hero-slide {
     position: absolute;
     inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.7s ease, visibility 0s linear 0.7s;
+}
+
+.hero-slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.7s ease, visibility 0s;
+    z-index: 1;
+}
+
+.hero-slide-backdrop {
+    position: absolute;
+    inset: -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 80px);
+    object-fit: cover;
+    filter: blur(28px) saturate(1.15) brightness(0.7);
+    transform: scale(1.05);
+    pointer-events: none;
+    user-select: none;
+}
+
+.hero-slide-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+/* ---------- text on the picture (tablet and desktop) ---------- */
+
+.hero-slide.has-text::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        90deg,
+        rgba(2, 6, 23, 0.72) 0%,
+        rgba(2, 6, 23, 0.45) 35%,
+        rgba(2, 6, 23, 0) 65%
+    );
+    pointer-events: none;
+}
+
+.hero-slide-content {
+    color: #fff;
+}
+
+.hero-slide-content--overlay {
+    position: absolute;
+    z-index: 2;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: min(560px, 55%);
+    padding: 0 clamp(28px, 5vw, 64px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 10px;
+    transform: translateY(10px);
+    opacity: 0;
+    transition: opacity 0.6s ease 0.2s, transform 0.6s ease 0.2s;
+}
+
+.hero-slide.is-active .hero-slide-content--overlay {
+    transform: none;
+    opacity: 1;
+}
+
+.hero-banner-eyebrow {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(6px);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.hero-slide-content h2 {
+    margin: 0;
+    font-size: clamp(24px, 3.2vw, 44px);
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    color: inherit;
+}
+
+.hero-slide-content p {
+    margin: 0;
+    font-size: clamp(14px, 1.3vw, 18px);
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.9);
+    max-width: 46ch;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.hero-banner-button {
+    margin-top: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 26px;
+    border-radius: 999px;
+    background: var(--hero-accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 15px;
+    text-decoration: none;
+    box-shadow: 0 8px 20px -6px rgba(255, 107, 0, 0.6);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.hero-banner-button::after {
+    content: "→";
+    transition: transform 0.2s ease;
+}
+
+.hero-banner-button:hover {
+    background: #ff7d1f;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px -8px rgba(255, 107, 0, 0.7);
+    color: #fff;
+}
+
+.hero-banner-button:hover::after {
+    transform: translateX(3px);
+}
+
+/* text below the picture: phones only */
+.hero-slide-content--below {
+    display: none;
+}
+
+/* ---------- arrows ---------- */
+
+.hero-banner-arrow {
+    position: absolute;
+    z-index: 3;
+    top: 50%;
+    width: 46px;
+    height: 46px;
+    margin-top: -23px;
     display: flex;
     align-items: center;
-    background:
-        linear-gradient(
-            90deg,
-            rgba(0, 0, 0, 0.75),
-            rgba(0, 0, 0, 0.35),
-            rgba(0, 0, 0, 0.05)
-        );
-}
-
-.banner-content {
-    max-width: 600px;
-    padding: 50px;
-    color: white;
-}
-
-.banner-subtitle {
-    display: inline-block;
-    margin-bottom: 12px;
-    font-size: 14px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.banner-content h2 {
-    font-size: 42px;
-    margin-bottom: 15px;
-    line-height: 1.2;
-}
-
-.banner-content p {
-    font-size: 17px;
-    line-height: 1.6;
-    margin-bottom: 25px;
-}
-
-.banner-button {
-    display: inline-block;
-    padding: 13px 28px;
-    background: #ff6b00;
-    color: white;
-    text-decoration: none;
-    border-radius: 8px;
-    font-weight: 600;
-    transition: 0.3s;
-}
-
-.banner-button:hover {
-    transform: translateY(-2px);
-    opacity: 0.9;
-}
-
-.banner-arrow {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 45px;
-    height: 45px;
-    border: none;
+    justify-content: center;
     border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(15, 23, 42, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #fff;
     cursor: pointer;
-    font-size: 24px;
-    color: white;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 5;
+    opacity: 0;
+    transition: opacity 0.25s ease, background 0.2s ease, transform 0.2s ease;
 }
 
-.banner-arrow:hover {
-    background: rgba(0, 0, 0, 0.8);
+.hero-banner-arrow.prev { left: 18px; }
+.hero-banner-arrow.next { right: 18px; }
+
+.hero-banner-frame:hover .hero-banner-arrow,
+.hero-banner-frame:focus-within .hero-banner-arrow {
+    opacity: 1;
 }
 
-.banner-arrow.left {
-    left: 20px;
+.hero-banner-arrow:hover {
+    background: rgba(15, 23, 42, 0.6);
+    transform: scale(1.06);
 }
 
-.banner-arrow.right {
-    right: 20px;
+.hero-banner-arrow:focus-visible {
+    opacity: 1;
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
-.banner-dots {
+/* touch screens have no hover: always show the arrows */
+@media (hover: none) {
+    .hero-banner-arrow { opacity: 0.9; }
+}
+
+/* ---------- dots + progress ---------- */
+
+.hero-banner-dots {
     position: absolute;
-    bottom: 18px;
+    z-index: 3;
     left: 50%;
+    bottom: 16px;
     transform: translateX(-50%);
     display: flex;
+    align-items: center;
     gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.3);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
 }
 
-.banner-dots span {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.5);
+.hero-banner-dots button {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.55);
     cursor: pointer;
+    overflow: hidden;
+    transition: width 0.3s ease, background 0.2s ease;
 }
 
-.banner-dots span.active {
-    width: 28px;
-    border-radius: 10px;
-    background: white;
+.hero-banner-dots button:hover {
+    background: rgba(255, 255, 255, 0.85);
 }
 
-.banner-loading {
-    padding: 40px;
-    text-align: center;
+.hero-banner-dots button.is-active {
+    width: 32px;
+    background: rgba(255, 255, 255, 0.4);
 }
 
+.hero-banner-progress {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    background: #fff;
+    border-radius: inherit;
+    transform-origin: left center;
+    animation: hero-banner-progress linear forwards;
+}
 
-/* MOBILE */
+.hero-banner.is-paused .hero-banner-progress {
+    animation: none;
+    transform: scaleX(1);
+}
 
-@media (max-width: 768px) {
+@keyframes hero-banner-progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
 
-    .banner-slider {
-        padding: 0 10px;
+/* ---------- tablet ---------- */
+
+@media (max-width: 1024px) {
+    .hero-banner-frame {
+        aspect-ratio: 12 / 5;
     }
 
-    .banner-container,
-    .banner-image {
-        height: 300px;
-        min-height: 300px;
+    .hero-slide-content--overlay {
+        width: 62%;
+    }
+}
+
+/* ---------- phones ---------- */
+
+@media (max-width: 640px) {
+    .hero-banner {
+        --hero-radius: 14px;
+        margin: 12px auto 16px;
+        padding: 0 12px;
     }
 
-    .banner-content {
-        padding: 30px;
+    .hero-banner-frame {
+        aspect-ratio: 16 / 9;
+        min-height: 0;
     }
 
-    .banner-content h2 {
-        font-size: 28px;
+    /* keep the picture clean on small screens */
+    .hero-slide.has-text::after,
+    .hero-slide-content--overlay {
+        display: none;
     }
 
-    .banner-content p {
-        font-size: 15px;
+    .hero-slide-content--below {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        margin-top: 10px;
+        padding: 14px 16px;
+        border-radius: var(--hero-radius);
+        background: linear-gradient(135deg, #0f172a, #1e293b);
     }
 
-    .banner-arrow {
-        width: 38px;
-        height: 38px;
+    .hero-slide-content--below h2 {
+        font-size: 20px;
+        text-shadow: none;
     }
 
+    .hero-slide-content--below p {
+        font-size: 14px;
+        -webkit-line-clamp: 2;
+    }
+
+    .hero-slide-content--below .hero-banner-button {
+        padding: 10px 20px;
+        font-size: 14px;
+    }
+
+    .hero-banner-arrow {
+        width: 34px;
+        height: 34px;
+        margin-top: -17px;
+    }
+
+    .hero-banner-arrow svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .hero-banner-arrow.prev { left: 8px; }
+    .hero-banner-arrow.next { right: 8px; }
+
+    .hero-banner-dots {
+        bottom: 8px;
+        padding: 4px 8px;
+        gap: 6px;
+    }
+
+    .hero-banner-dots button { width: 6px; height: 6px; }
+    .hero-banner-dots button.is-active { width: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-slide,
+    .hero-slide-content--overlay {
+        transition: none;
+    }
+
+    .hero-banner-progress {
+        animation: none;
+        transform: scaleX(1);
+    }
 }

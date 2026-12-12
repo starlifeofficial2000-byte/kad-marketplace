@@ -537,6 +537,18 @@ app.use(
 
 /* =========================================================
 
+   BLOCKED IP ADDRESSES (Admin > Blocked IPs)
+
+========================================================= */
+
+app.use(
+
+    require("./middleware/ipBlock")
+
+);
+
+/* =========================================================
+
    BODY PARSERS
 
 ========================================================= */
@@ -1606,6 +1618,18 @@ console.log(
    SOCKET.IO AUTHENTICATION
 
 ========================================================= */
+
+/* Blocked IP addresses cannot open a live connection either. */
+io.use((socket, next) => {
+    const ipBlocklist = require("./services/ipBlocklist");
+    const forwarded = socket.handshake?.headers?.["x-forwarded-for"];
+    const ip = ipBlocklist.normalizeIp(forwarded || socket.handshake?.address);
+    if (ip && ipBlocklist.isBlocked(ip)) {
+        ipBlocklist.recordHit(ip);
+        return next(new Error("Access blocked."));
+    }
+    return next();
+});
 
 io.use(
 
@@ -3564,6 +3588,13 @@ const startServer =
             await sequelize.sync();
 
             await require("./utils/ensureColumns")();
+
+            try {
+                const blockedCount = await require("./services/ipBlocklist").refresh();
+                console.log(`🛡️ Blocked IP list loaded (${blockedCount}).`);
+            } catch (error) {
+                console.warn("⚠️ Could not load blocked IP list:", error.message);
+            }
 
             await require("./utils/homepageAutoShow")();
 

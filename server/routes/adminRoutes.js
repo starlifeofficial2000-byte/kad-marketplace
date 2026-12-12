@@ -600,4 +600,19 @@ router.get("/promotion-prices", auth, checkPermission("manage_subscriptions"), a
 router.put("/promotion-prices", auth, checkPermission("manage_subscriptions"), adminPlanGrantController.updatePrices);
 
 
+
+
+
+/* ==========================================
+   BLOCKED IP ADDRESSES
+========================================== */
+
+const adminBlockedIpController = require(
+    "../controllers/adminBlockedIpController"
+);
+
+router.get("/blocked-ips", auth, checkPermission("manage_security"), adminBlockedIpController.overview);
+router.post("/blocked-ips", auth, checkPermission("manage_security"), adminBlockedIpController.block);
+router.delete("/blocked-ips/:id", auth, checkPermission("manage_security"), adminBlockedIpController.unblock);
+
 module.exports = router;

@@ -114,6 +114,7 @@ import AdminReviewProduct from "./pages/AdminReviewProduct";
 
 import SubscriptionPlans from "./pages/admin/SubscriptionPlans";
 import PlansAndPrices from "./pages/admin/PlansAndPrices";
+import BlockedIps from "./pages/admin/BlockedIps";
 import CreateSubscriptionPlan from "./pages/admin/CreateSubscriptionPlan";
 import EditSubscription from "./pages/admin/EditSubscription";
 
@@ -888,6 +889,13 @@ function App() {
                             path="subscriptions"
                             element={
                                 <SubscriptionPlans />
+                            }
+                        />
+
+                        <Route
+                            path="blocked-ips"
+                            element={
+                                <BlockedIps />
                             }
                         />
 

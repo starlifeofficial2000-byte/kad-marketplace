@@ -62,13 +62,44 @@ function SiteGate() {
                     setSite(response.data?.settings || {});
                 }
             })
-            .catch(() => {});
+            .catch((error) => {
+                if (!cancelled && error.response?.data?.code === "IP_BLOCKED") {
+                    setSite({ ip_blocked: true, message: error.response.data.message });
+                }
+            });
         return () => {
             cancelled = true;
         };
     }, []);
 
     if (!site) return null;
+
+    /* Admin > Blocked IPs: this visitor's address is blocked */
+    if (site.ip_blocked) {
+        return (
+            <div
+                role="alert"
+                style={{
+                    position: "fixed",
+                    inset: 0,
+                    zIndex: 100000,
+                    background: "#f8fafc",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: "24px",
+                    textAlign: "center",
+                    fontFamily: "inherit"
+                }}
+            >
+                <div style={{ maxWidth: 460 }}>
+                    <div style={{ fontSize: 48 }}>⛔</div>
+                    <h1 style={{ margin: "12px 0 8px", color: "#0f172a" }}>Access blocked</h1>
+                    <p style={{ color: "#475569", lineHeight: 1.6 }}>{site.message}</p>
+                </div>
+            </div>
+        );
+    }
 
     const path = location.pathname;
 

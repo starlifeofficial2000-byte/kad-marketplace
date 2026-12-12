@@ -31,7 +31,8 @@ import {
     FaStar,
     FaSitemap,
     FaIdCard,
-    FaGift
+    FaGift,
+    FaBan
 } from "react-icons/fa";
 
 import "./Sidebar.css";
@@ -349,6 +350,13 @@ function Sidebar() {
             title: "Security",
             icon: <FaShieldAlt />,
             link: "/admin/security",
+            show: hasPermission("manage_security")
+        },
+
+        {
+            title: "Blocked IPs",
+            icon: <FaBan />,
+            link: "/admin/blocked-ips",
             show: hasPermission("manage_security")
         },
 
