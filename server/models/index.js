@@ -42,6 +42,7 @@ const StoreFollow = require("./StoreFollow");
 const AuditLog = require("./AuditLog");
 const LoginHistory = require("./LoginHistory");
 const SecurityAlert = require("./SecurityAlert");
+const BlockedIp = require("./BlockedIp");
 
 /* ROLES */
 const Role = require("./Role");
@@ -560,6 +561,7 @@ module.exports = {
     AuditLog,
     LoginHistory,
     SecurityAlert,
+    BlockedIp,
 
     /* ROLES */
     Role,
