@@ -243,3 +243,89 @@ font-size:14px;
 }
 
 }
+
+/* =========================================================
+   HEADER + PHONE LAYOUT
+========================================================= */
+
+.security-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.security-header p {
+    margin: 6px 0 0;
+    color: #64748b;
+}
+
+.refresh-security-btn {
+    padding: 11px 20px;
+    border: 0;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.refresh-security-btn:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+@media (max-width: 768px) {
+    .security-page {
+        padding: 0 !important;
+    }
+
+    .security-page h1 {
+        font-size: 24px !important;
+    }
+
+    .refresh-security-btn {
+        width: 100%;
+    }
+
+    .security-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .security-card {
+        padding: 14px !important;
+        min-width: 0;
+    }
+
+    .security-card h2 {
+        font-size: 24px !important;
+        margin: 0 0 4px !important;
+    }
+
+    .security-card p {
+        font-size: 12px !important;
+        margin: 0 !important;
+    }
+
+    .security-section {
+        padding: 14px !important;
+    }
+
+    .threat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .threat-card {
+        padding: 12px !important;
+        min-width: 0;
+    }
+
+    .threat-card h2,
+    .threat-card h3 {
+        font-size: 14px !important;
+    }
+}

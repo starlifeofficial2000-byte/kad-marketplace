@@ -737,3 +737,28 @@
         animation: none;
     }
 }
+
+/* Phones: keep the three totals on one row */
+@media (max-width: 700px) {
+    .login-summary {
+        display: grid !important;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+
+    .login-summary .summary-card {
+        padding: 10px 6px !important;
+        min-width: 0;
+    }
+
+    .login-summary .summary-card h2,
+    .login-summary .summary-card h3,
+    .login-summary .summary-card strong {
+        font-size: 20px !important;
+    }
+
+    .login-summary .summary-card span,
+    .login-summary .summary-card p {
+        font-size: 11px !important;
+    }
+}
