@@ -1,3 +1,4 @@
+const { getSiteRules, checkPayment, paystackChannels } = require("../services/siteRules");
 const axios = require("axios");
 const { v4: uuidv4 } = require("uuid");
 
@@ -522,6 +523,16 @@ exports.initializePromotion = async (req, res) => {
             });
         }
 
+        /* Payment rules from admin Settings */
+        const siteRules = await getSiteRules();
+        const paymentBlocked = checkPayment(siteRules, amount);
+        if (paymentBlocked) {
+            return res.status(400).json({
+                success: false,
+                message: paymentBlocked
+            });
+        }
+
         const reference =
             `PROMO-${uuidv4()}`;
 
@@ -551,6 +562,7 @@ exports.initializePromotion = async (req, res) => {
                             ),
                         currency: "GHS",
                         reference,
+                        channels: paystackChannels(siteRules),
                         callback_url:
                             process.env.PROMOTION_CALLBACK,
                         metadata: {

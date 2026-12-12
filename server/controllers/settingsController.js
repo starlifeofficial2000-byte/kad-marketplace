@@ -435,7 +435,42 @@ exports.getPublicSettings = async (req, res) => {
 
                 secondary_color:
                     marketplace.secondaryColor ||
-                    "#198754"
+                    "#198754",
+
+                /* Website rules from the admin Settings page */
+
+                marketplace_description:
+                    marketplace.description || "",
+
+                facebook: settings.facebook || "",
+                instagram: settings.instagram || "",
+                tiktok: settings.tiktok || "",
+                x: settings.x || "",
+                whatsapp: settings.whatsapp || "",
+
+                max_product_images:
+                    Math.min(20, Math.max(1, Number(marketplace.maxProductImages) || 5)),
+
+                max_product_price:
+                    Number(marketplace.maxProductPrice) || 0,
+
+                allow_product_posting:
+                    marketplace.allowProductPosting !== false,
+
+                allow_guest_browsing:
+                    marketplace.allowGuestBrowsing !== false,
+
+                allow_product_reviews:
+                    marketplace.allowProductReviews !== false,
+
+                allow_seller_reviews:
+                    marketplace.allowSellerReviews !== false,
+
+                google_tag_manager_id:
+                    analytics.googleTagManagerId || "",
+
+                facebook_pixel_id:
+                    analytics.facebookPixelId || ""
 
             }
 

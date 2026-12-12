@@ -16,9 +16,27 @@ router.delete("/admin/:id", auth, admin, controller.adminDeleteReview);
    POST /api/reviews
 ========================================================= */
 
+/* Reviews can be switched off by the admin in Settings > Marketplace */
+const reviewsAllowed = async (req, res, next) => {
+    try {
+        const { getSiteRules } = require("../services/siteRules");
+        const rules = await getSiteRules();
+        if (!rules.marketplace.allowProductReviews) {
+            return res.status(403).json({
+                success: false,
+                message: "Reviews are switched off on the marketplace at the moment."
+            });
+        }
+    } catch (error) {
+        console.error("REVIEW SETTINGS CHECK ERROR:", error.message);
+    }
+    return next();
+};
+
 router.post(
     "/",
     auth,
+    reviewsAllowed,
     controller.createReview
 );
 

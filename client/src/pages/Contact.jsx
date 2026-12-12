@@ -4,7 +4,8 @@ import api from "../config/axios";
 import {
     FaPhoneAlt,
     FaEnvelope,
-    FaClock
+    FaClock,
+    FaMapMarkerAlt
 } from "react-icons/fa";
 
 import Layout from "../components/Layout";
@@ -70,7 +71,10 @@ function Contact() {
 
                         timezone:
                             settings.timezone ||
-                            "Africa/Accra"
+                            "Africa/Accra",
+
+                        businessAddress:
+                            settings.business_address || ""
                     });
 
                 }
@@ -275,6 +279,31 @@ function Contact() {
                         </div>
 
                     </div>
+
+
+                    {/* ADDRESS (from Admin > Settings > General) */}
+
+                    {contactSettings.businessAddress && (
+
+                        <div className="info-box">
+
+                            <FaMapMarkerAlt />
+
+                            <div>
+
+                                <small>
+                                    Address
+                                </small>
+
+                                <span>
+                                    {contactSettings.businessAddress}
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                    )}
 
 
                     {/* TIMEZONE */}

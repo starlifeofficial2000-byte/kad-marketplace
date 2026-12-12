@@ -1,6 +1,7 @@
 const express = require("express");
 
 const router = express.Router();
+const productRules = require("../middleware/productRules");
 
 const productController = require("../controllers/productController");
 const auth = require("../middleware/auth");
@@ -19,9 +20,10 @@ router.post(
     auth,
     sellerProfileComplete,
     uploadLimiter,
-    upload.array("images", 5, {
+    upload.array("images", 20, {
         watermark: true
     }),
+    productRules("create"),
     productController.createProduct
 );
 
@@ -133,9 +135,10 @@ router.put(
     "/:id",
     auth,
     sellerProfileComplete,
-    upload.array("images", 5, {
+    upload.array("images", 20, {
         watermark: true
     }),
+    productRules("update"),
     productController.updateProduct
 );
 

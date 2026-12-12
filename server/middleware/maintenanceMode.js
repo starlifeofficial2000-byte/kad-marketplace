@@ -59,6 +59,29 @@ const ADMINISTRATIVE_PERMISSIONS = [
    MAINTENANCE MODE MIDDLEWARE
 ========================================================= */
 
+/* Cached for 10 seconds so every request does not
+   read the settings table. */
+let maintenanceCache = { value: false, at: 0 };
+
+const isMarketplaceMaintenanceOn = async () => {
+    if (Date.now() - maintenanceCache.at < 10000) {
+        return maintenanceCache.value;
+    }
+    let value = false;
+    try {
+        const { getMarketplaceSettings } =
+            require("../services/marketplaceSettingsService");
+        const settings = await getMarketplaceSettings();
+        value = settings?.maintenance_mode === true ||
+            settings?.maintenance_mode === 1 ||
+            settings?.maintenance_mode === "true";
+    } catch (error) {
+        value = false;
+    }
+    maintenanceCache = { value, at: Date.now() };
+    return value;
+};
+
 const maintenanceMode = async (
     req,
     res,
@@ -71,10 +94,16 @@ const maintenanceMode = async (
            GET MAINTENANCE STATUS
         ============================================= */
 
-       const enabled = await getBooleanSetting(
-    "developer_mode",
-    false
-);
+               /* Maintenance is on when the admin turns on
+           Settings > General > Maintenance Mode (saved on
+           the marketplace settings row), or when the older
+           developer_mode setting is on. */
+        const enabled =
+            (await isMarketplaceMaintenanceOn()) ||
+            (await getBooleanSetting(
+                "developer_mode",
+                false
+            ));
 
         console.log(
 

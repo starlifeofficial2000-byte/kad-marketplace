@@ -69,6 +69,24 @@ function ProductForm() {
 
     const [images, setImages] = useState([]);
 
+    /* Maximum images per product, set by the admin in Settings */
+    const [maxImages, setMaxImages] = useState(5);
+
+    useEffect(() => {
+        let active = true;
+        api.get("/settings/public")
+            .then((response) => {
+                const value = Number(response.data?.settings?.max_product_images);
+                if (active && Number.isFinite(value) && value > 0) {
+                    setMaxImages(value);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
+
     const [previews, setPreviews] = useState([]);
 
     const [loading, setLoading] = useState(false);
@@ -289,13 +307,13 @@ function ProductForm() {
 
 
         const availableSlots =
-            5 - images.length;
+            maxImages - images.length;
 
 
         if (availableSlots <= 0) {
 
             setError(
-                "You can upload a maximum of 5 images."
+                `You can upload a maximum of ${maxImages} images.`
             );
 
             e.target.value = "";
@@ -517,19 +535,21 @@ function ProductForm() {
         }
 
 
-        if (images.length < 2) {
+        if (images.length < Math.min(2, maxImages)) {
 
             return (
-                "Please upload at least 2 product images."
+                maxImages >= 2
+                    ? "Please upload at least 2 product images."
+                    : "Please upload a product image."
             );
 
         }
 
 
-        if (images.length > 5) {
+        if (images.length > maxImages) {
 
             return (
-                "You can upload a maximum of 5 images."
+                `You can upload a maximum of ${maxImages} images.`
             );
 
         }
@@ -1252,7 +1272,7 @@ function ProductForm() {
 
                     <p>
                         Upload clear photos of the actual
-                        product. Minimum 2 and maximum 5 images.
+                        product. Minimum {Math.min(2, maxImages)} and maximum {maxImages} images.
                     </p>
 
                 </div>
@@ -1278,7 +1298,7 @@ function ProductForm() {
                         </span>
 
                         <small>
-                            {images.length}/5 images selected
+                            {images.length}/{maxImages} images selected
                         </small>
 
                     </label>
@@ -1292,7 +1312,7 @@ function ProductForm() {
                         onChange={handleImageChange}
                         disabled={
                             loading ||
-                            images.length >= 5
+                            images.length >= maxImages
                         }
                         hidden
                     />

@@ -590,20 +590,26 @@ if (!registrationEnabled) {
            VALIDATE PASSWORD LENGTH
         ========================================== */
 
-        if (
-            String(password).length <
-            minimumPasswordLength
-        ) {
-
-            return res.status(400).json({
-
-                success: false,
-
-                message:
-                    `Password must be at least ${minimumPasswordLength} characters long.`
-
-            });
-
+        /*
+         * Password rules from Settings > Security
+         * (length, strong password, upper/lower/number/special).
+         * The older "minimum_password_length" value still applies
+         * when it is stricter.
+         */
+        {
+            const { getSiteRules, checkPassword } = require("../services/siteRules");
+            const passwordRules = await getSiteRules();
+            passwordRules.security.minimumPasswordLength = Math.max(
+                passwordRules.security.minimumPasswordLength,
+                minimumPasswordLength
+            );
+            const passwordProblem = checkPassword(passwordRules, password);
+            if (passwordProblem) {
+                return res.status(400).json({
+                    success: false,
+                    message: passwordProblem
+                });
+            }
         }
 
 
@@ -4309,16 +4315,15 @@ exports.resetPassword = async (req, res) => {
         }
 
 
-        if (
-            String(newPassword).length < 8
-        ) {
-
-            return res.status(400).json({
-                success: false,
-
-                message:
-                    "Password must be at least 8 characters long."
-            });
+        {
+            const { getSiteRules, checkPassword } = require("../services/siteRules");
+            const passwordProblem = checkPassword(await getSiteRules(), newPassword);
+            if (passwordProblem) {
+                return res.status(400).json({
+                    success: false,
+                    message: passwordProblem
+                });
+            }
         }
 
 

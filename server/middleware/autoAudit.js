@@ -7,6 +7,7 @@
 ========================================================= */
 
 const { AuditLog } = require("../models");
+const { getSiteRules } = require("../services/siteRules");
 
 const VERBS = {
     POST: "CREATE",
@@ -65,9 +66,15 @@ module.exports = function autoAudit(req, res, next) {
         return next();
     }
 
-    res.on("finish", () => {
+    res.on("finish", async () => {
         try {
             if (res.statusCode >= 400 || req._audited || !req.user?.id) {
+                return;
+            }
+
+            /* Settings > Security > Audit logging can switch this off */
+            const rules = await getSiteRules();
+            if (!rules.security.auditLogging) {
                 return;
             }
 

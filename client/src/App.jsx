@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 
 import api from "./config/axios";
+import SiteGate from "./components/SiteGate";
 
 /* ==========================================
    SEO
@@ -402,6 +403,9 @@ function App() {
             ========================================== */}
 
             <BrowserRouter>
+
+                {/* Maintenance mode and guest browsing from Settings */}
+                <SiteGate />
 
                 <Routes>
 

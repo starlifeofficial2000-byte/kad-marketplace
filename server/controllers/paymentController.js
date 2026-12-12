@@ -1,3 +1,4 @@
+const { getSiteRules, checkPayment, paystackChannels } = require("../services/siteRules");
 const Payment = require("../models/Payment");
 const Subscription = require("../models/Subscription");
 const SubscriptionPlan = require("../models/SubscriptionPlan");
@@ -128,6 +129,18 @@ exports.initializePayment = async (req, res) => {
 
         console.log("SELECTED PLAN:", plan.toJSON());
 
+        /* ----------------------------------------
+           PAYMENT RULES FROM ADMIN SETTINGS
+        ----------------------------------------- */
+        const siteRules = await getSiteRules();
+        const paymentBlocked = checkPayment(siteRules, plan.price);
+        if (paymentBlocked) {
+            return res.status(400).json({
+                success: false,
+                message: paymentBlocked
+            });
+        }
+
 
         /* ----------------------------------------
            GENERATE PAYMENT REFERENCE
@@ -186,10 +199,9 @@ exports.initializePayment = async (req, res) => {
                 email: req.user.email,
 
                 amount: amountInPesewas,
-
                 currency: "GHS",
-
                 reference,
+                channels: paystackChannels(siteRules),
 
                 callback_url: String(req.body?.platform || "").toLowerCase() === "mobile"
                     ? `${(process.env.API_PUBLIC_URL || "https://api.kadmarket.com").replace(/\/$/, "")}/api/payments/mobile-callback`
