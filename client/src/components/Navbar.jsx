@@ -121,8 +121,23 @@ function Navbar() {
      *
      * GET /api/messages/unread/count
      */
-    const [unreadNotifications, setUnreadNotifications] =
+    const [unreadMessages, setUnreadMessages] =
         useState(0);
+
+    /*
+     * Unread notifications sent by admins / the system
+     * (GET /api/notifications/unread-count).
+     */
+    const [unreadSystem, setUnreadSystem] =
+        useState(0);
+
+    const setUnreadNotifications = count => {
+        setUnreadMessages(count);
+        if (count === 0) setUnreadSystem(0);
+    };
+
+    const unreadNotifications =
+        unreadMessages + unreadSystem;
 
     const [notificationsLoading, setNotificationsLoading] =
         useState(false);
@@ -328,6 +343,31 @@ function Navbar() {
                     setNotificationsLoading(true);
 
 
+                    api.get(
+                        "/notifications/unread-count"
+                    )
+                        .then(systemResponse => {
+                            const systemCount =
+                                Number(
+                                    systemResponse.data?.count ??
+                                    0
+                                );
+                            if (Number.isFinite(systemCount)) {
+                                setUnreadSystem(
+                                    Math.max(0, systemCount)
+                                );
+                            }
+                        })
+                        .catch(systemError => {
+                            console.error(
+                                "[NAVBAR] UNREAD SYSTEM NOTIFICATION COUNT ERROR:",
+                                systemError.response?.data ||
+                                systemError.message ||
+                                systemError
+                            );
+                        });
+
+
                     const response =
                         await api.get(
                             "/messages/unread/count"
@@ -351,7 +391,7 @@ function Navbar() {
                         Number.isFinite(count)
                     ) {
 
-                        setUnreadNotifications(
+                        setUnreadMessages(
                             Math.max(
                                 0,
                                 count
@@ -594,7 +634,7 @@ function Navbar() {
                     )
                 ) {
 
-                    setUnreadNotifications(
+                    setUnreadMessages(
                         Math.max(
                             0,
                             backendCount
@@ -612,7 +652,7 @@ function Navbar() {
              * provide unreadCount.
              */
 
-            setUnreadNotifications(
+            setUnreadMessages(
                 previous =>
                     previous + 1
             );
@@ -658,7 +698,7 @@ function Navbar() {
                     )
                 ) {
 
-                    setUnreadNotifications(
+                    setUnreadMessages(
                         Math.max(
                             0,
                             backendCount
@@ -713,6 +753,27 @@ function Navbar() {
         );
 
 
+        const handleSystemNotification = data => {
+            const backendCount =
+                Number(data?.unreadCount);
+            if (Number.isFinite(backendCount)) {
+                setUnreadSystem(
+                    Math.max(0, backendCount)
+                );
+            } else {
+                setUnreadSystem(
+                    previous => previous + 1
+                );
+            }
+        };
+
+
+        notificationSocket.on(
+            "new_system_notification",
+            handleSystemNotification
+        );
+
+
         /*
          * Explicit authentication.
          */
@@ -752,6 +813,12 @@ function Navbar() {
             notificationSocket.off(
                 "new_message_notification",
                 handleNewMessageNotification
+            );
+
+
+            notificationSocket.off(
+                "new_system_notification",
+                handleSystemNotification
             );
 
 
@@ -948,11 +1015,39 @@ function Navbar() {
         );
 
 
+        window.addEventListener(
+            "notificationsUpdated",
+            handleMessagesUpdated
+        );
+
+
+        /*
+         * Safety net if the live socket drops:
+         * re-check the count every minute.
+         */
+        const pollTimer =
+            window.setInterval(
+                handleMessagesUpdated,
+                60000
+            );
+
+
         return () => {
 
             window.removeEventListener(
                 "messagesUpdated",
                 handleMessagesUpdated
+            );
+
+
+            window.removeEventListener(
+                "notificationsUpdated",
+                handleMessagesUpdated
+            );
+
+
+            window.clearInterval(
+                pollTimer
             );
         };
 

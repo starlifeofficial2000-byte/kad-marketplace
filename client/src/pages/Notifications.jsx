@@ -1607,6 +1607,14 @@ function Notifications() {
                                                     openChat(
                                                         notification.conversationId
                                                     );
+
+                                                } else if (
+                                                    !notification.isRead
+                                                ) {
+
+                                                    markAsRead(
+                                                        notification.id
+                                                    );
                                                 }
                                             }}
                                             role={
