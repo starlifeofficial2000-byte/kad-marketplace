@@ -309,3 +309,199 @@
         transition: none;
     }
 }
+/* ==========================================
+   SEND AS (IN-APP / EMAIL) + USER PICKER
+========================================== */
+
+.notification-form .an-section-label {
+    margin: 0 0 8px;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.notification-form .an-channels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 0 0 18px;
+}
+
+.notification-form .an-channel,
+.notification-form .an-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 14px;
+    box-sizing: border-box;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.notification-form .an-channel.is-on,
+.notification-form .an-user.is-on {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.notification-form .an-channel span,
+.notification-form .an-user-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.notification-form .an-channel strong,
+.notification-form .an-user-text strong {
+    color: #1e293b;
+    font-size: 15px;
+}
+
+.notification-form .an-channel small,
+.notification-form .an-user-text small {
+    color: #64748b;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.notification-form input[type="checkbox"],
+.notification-form input[type="radio"] {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    accent-color: #2563eb;
+    cursor: pointer;
+}
+
+.notification-form .an-picker {
+    margin: 0 0 18px;
+    padding: 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+
+.notification-form .an-picker input[type="search"] {
+    margin-bottom: 12px;
+}
+
+.notification-form .an-picker-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 10px;
+    color: #1e293b;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.notification-form .an-picker-bar div {
+    display: flex;
+    gap: 8px;
+}
+
+.notification-form button.an-link-btn,
+.notification-form button.an-chip {
+    display: inline-block;
+    width: auto;
+    min-height: 0;
+    padding: 6px 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    background: #ffffff;
+    color: #2563eb;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none;
+    transform: none;
+}
+
+.notification-form button.an-link-btn:hover,
+.notification-form button.an-chip:hover {
+    background: #eff6ff;
+    box-shadow: none;
+    transform: none;
+}
+
+.notification-form .an-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 10px;
+}
+
+.notification-form button.an-chip {
+    background: #dbeafe;
+    border-color: #dbeafe;
+    color: #1e3a8a;
+}
+
+.notification-form .an-chip-more {
+    align-self: center;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.notification-form .an-user-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.notification-form .an-empty,
+.notification-form .an-hint {
+    margin: 6px 0;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.notification-form .an-hint {
+    margin: -6px 0 16px;
+}
+
+.notification-form .an-result {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.notification-form .an-result.is-ok {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+.notification-form .an-result.is-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+@media (max-width: 600px) {
+    .notification-form .an-channels {
+        grid-template-columns: 1fr;
+    }
+
+    .notification-form .an-picker {
+        padding: 10px;
+    }
+}

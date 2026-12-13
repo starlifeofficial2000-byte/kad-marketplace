@@ -881,9 +881,152 @@ async function sendTestEmail(
    EXPORTS
 ========================================================= */
 
+/* =========================================================
+   BULK EMAIL (admin announcements)
+
+   messages: [{ to, subject, html, text }]
+   Resend: sent through the batch API, 100 per request, with a
+   short pause between requests to stay under the rate limit.
+   SMTP: sent one at a time.
+   Returns { sent, failed, errors: [{ to, error }] }.
+========================================================= */
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function assertEmailReady() {
+
+    const emailConfig =
+        await getEmailConfiguration();
+
+    if (emailConfig.enabled === false) {
+        throw new Error("Email system is disabled in Admin Settings.");
+    }
+
+    if (emailConfig.provider === "resend") {
+        if (!process.env.RESEND_API_KEY) {
+            throw new Error("RESEND_API_KEY is not configured on the server.");
+        }
+        if (!emailConfig.resendFromEmail) {
+            throw new Error("Resend From Email is not set in Admin Settings > Email.");
+        }
+    }
+    else if (emailConfig.provider !== "smtp") {
+        throw new Error(`Unsupported email provider: ${emailConfig.provider}.`);
+    }
+
+    return emailConfig;
+
+}
+
+async function postResendBatch(apiKey, payload) {
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+
+        const response = await fetch(
+            "https://api.resend.com/emails/batch",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${apiKey}`
+                },
+                body: JSON.stringify(payload)
+            }
+        );
+
+        const data = await response.json().catch(() => ({}));
+
+        if (response.status === 429 && attempt < 3) {
+            const wait = Number(response.headers.get("retry-after")) || (attempt + 1);
+            await sleep(Math.min(wait, 10) * 1000);
+            continue;
+        }
+
+        if (!response.ok) {
+            throw new Error(data?.message || `Resend batch failed (HTTP ${response.status}).`);
+        }
+
+        return data;
+
+    }
+
+    throw new Error("Resend rate limit: too many requests.");
+
+}
+
+async function sendBulkEmail(messages) {
+
+    const list = (Array.isArray(messages) ? messages : [])
+        .filter((item) => item && item.to);
+
+    const result = { sent: 0, failed: 0, errors: [] };
+
+    if (!list.length) return result;
+
+    const emailConfig =
+        await assertEmailReady();
+
+    if (emailConfig.provider === "resend") {
+
+        const fromName = emailConfig.resendFromName || "KAD Marketplace";
+        const from = `${fromName} <${emailConfig.resendFromEmail}>`;
+
+        for (let index = 0; index < list.length; index += 100) {
+
+            const chunk = list.slice(index, index + 100);
+
+            try {
+                await postResendBatch(
+                    process.env.RESEND_API_KEY,
+                    chunk.map((item) => ({
+                        from,
+                        to: [item.to],
+                        subject: item.subject,
+                        html: item.html,
+                        text: item.text || ""
+                    }))
+                );
+                result.sent += chunk.length;
+            }
+            catch (error) {
+                console.error("[EMAIL][RESEND][BATCH] ERROR:", error.message);
+                result.failed += chunk.length;
+                chunk.forEach((item) => result.errors.push({ to: item.to, error: error.message }));
+            }
+
+            if (index + 100 < list.length) await sleep(600);
+
+        }
+
+        console.log("[EMAIL][RESEND][BATCH]", { sent: result.sent, failed: result.failed });
+
+        return result;
+
+    }
+
+    for (const item of list) {
+        try {
+            await sendWithSMTP(emailConfig, item);
+            result.sent += 1;
+        }
+        catch (error) {
+            result.failed += 1;
+            result.errors.push({ to: item.to, error: error.message });
+        }
+    }
+
+    return result;
+
+}
+
+
 module.exports = {
 
     sendEmail,
+
+    sendBulkEmail,
+
+    assertEmailReady,
 
     sendTestEmail,
 
