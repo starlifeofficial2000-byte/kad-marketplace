@@ -53,6 +53,19 @@ const isStaff = (reqUser) => {
 const codeFingerprint = (hash) =>
     crypto.createHash("sha256").update(String(hash || "")).digest("hex").slice(0, 16);
 
+/* A signed admin pass, tied to the current code and sign-in version. */
+const makePass = (user) =>
+    jwt.sign(
+        {
+            id: user.id,
+            purpose: "admin-code",
+            ch: codeFingerprint(user.adminAccessCode),
+            tv: Number(user.tokenVersion) || 0
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: `${PASS_HOURS}h` }
+    );
+
 /* On start: the main super admin gets code 2001 if they have none. */
 async function ensureOwnerCode() {
     const { User } = require("../models");
@@ -151,16 +164,7 @@ async function verifyCode(req, res) {
     }
 
     clearFailures(req);
-    const pass = jwt.sign(
-        {
-            id: user.id,
-            purpose: "admin-code",
-            ch: codeFingerprint(user.adminAccessCode),
-            tv: Number(user.tokenVersion) || 0
-        },
-        process.env.JWT_SECRET,
-        { expiresIn: `${PASS_HOURS}h` }
-    );
+    const pass = makePass(user);
     await audit({
         req,
         adminId: user.id,
@@ -258,8 +262,21 @@ async function setCode(req, res) {
         entityId: user.id,
         description: `Admin access code set for ${user.name} (${user.email}).`
     });
+    /* changing your own code would end your current admin pass, so hand back a new one */
+    let adminCodeToken;
+    if (Number(user.id) === Number(req.user.id)) {
+        const fresh = await User.findByPk(user.id, { attributes: ["id", "adminAccessCode", "tokenVersion"] });
+        adminCodeToken = makePass(fresh);
+    }
     /* the code is shown once; only its hash is stored */
-    return res.json({ success: true, code, message: `Access code set for ${user.name}. Give it to them privately; it will not be shown again.` });
+    return res.json({
+        success: true,
+        code,
+        adminCodeToken,
+        message: adminCodeToken
+            ? "Your new access code is shown below. Write it down now; it will not be shown again."
+            : `Access code set for ${user.name}. Give it to them privately; it will not be shown again.`
+    });
 }
 
 /* DELETE /api/admin-access/staff/:id/code (owner only) */
