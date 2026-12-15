@@ -50,6 +50,7 @@ async function alert({ userId = null, title, description, riskLevel = "High" }) 
 async function blockIp(ip, reason, { req = null, blockedBy = null } = {}) {
     const address = ipBlocklist.normalizeIp(ip);
     if (!address || !ipBlocklist.isValidIp(address) || ipBlocklist.isPrivateIp(address)) return false;
+    if (require("./trustedIps").isTrusted(address)) return false;
     if (ipBlocklist.isBlocked(address)) return true;
 
     try {
@@ -91,6 +92,8 @@ async function recordFailure(req, reason) {
     const rules = await getSecurityRules();
     const limit = Number(rules.maxFailedLogins) || 0;
     if (!ip) return { blocked: false, count: 0, limit };
+    /* trusted addresses (the super admin's own) are never counted */
+    if (require("./trustedIps").isTrusted(ip)) return { blocked: false, count: 0, limit: 0 };
 
     const now = Date.now();
     let entry = failures.get(ip);

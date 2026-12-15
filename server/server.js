@@ -3711,6 +3711,7 @@ const startServer =
                 await require("./services/securityRules").getSecurityRules();
                 await require("./services/superAdmin").ensureUniqueSuperAdmin();
                 await require("./services/adminAccess").ensureOwnerCode();
+                await require("./services/trustedIps").refresh();
             } catch (error) {
                 console.error("⚠️ Security start-up check failed:", error.message);
             }
@@ -3720,6 +3721,7 @@ const startServer =
             /* picks up blocks/unblocks made outside this process (security tool) */
             setInterval(() => {
                 require("./services/ipBlocklist").refresh().catch(() => {});
+                require("./services/trustedIps").refresh().catch(() => {});
             }, 60000).unref();
 
             /* ==============================================
