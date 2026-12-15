@@ -101,6 +101,8 @@ function Login() {
                             email:
                                 response.data.email ||
                                 formData.email.trim(),
+                            method:
+                                response.data.otpMethod || "email",
                         },
                     }
                 );

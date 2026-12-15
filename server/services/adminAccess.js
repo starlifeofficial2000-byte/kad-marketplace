@@ -194,7 +194,7 @@ async function listStaff(req, res) {
     const { Op } = require("sequelize");
     const ownerId = await superAdmin.getOwnerId();
     const users = await User.findAll({
-        attributes: ["id", "name", "email", "role", "status", "adminAccessCode", "updatedAt"],
+        attributes: ["id", "name", "email", "role", "status", "adminAccessCode", "totpEnabled", "updatedAt"],
         include: [{ model: Role, as: "roles", through: { attributes: [] }, attributes: ["id", "name"], required: false }],
         where: {
             [Op.or]: [
@@ -213,7 +213,8 @@ async function listStaff(req, res) {
         status: user.status,
         roles: (user.roles || []).map((role) => role.name),
         isOwner: Number(user.id) === Number(ownerId),
-        hasCode: Boolean(user.adminAccessCode)
+        hasCode: Boolean(user.adminAccessCode),
+        authenticator: Boolean(user.totpEnabled)
     }));
     return res.json({ success: true, staff });
 }

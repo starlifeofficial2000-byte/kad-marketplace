@@ -21,7 +21,10 @@ const COLUMNS = {
         phoneKey: { type: DataTypes.STRING(20), allowNull: true },
         tokenVersion: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
         otpAttempts: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-        adminAccessCode: { type: DataTypes.STRING(100), allowNull: true }
+        adminAccessCode: { type: DataTypes.STRING(100), allowNull: true },
+        totpSecret: { type: DataTypes.STRING(255), allowNull: true },
+        totpEnabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+        totpLastStep: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
     }
 };
 

@@ -12,6 +12,7 @@ function VerifyLoginOTP() {
     const location = useLocation();
 
     const email = location.state?.email || "";
+    const usesApp = location.state?.method === "authenticator";
 
 
     const [otp, setOtp] = useState("");
@@ -327,15 +328,20 @@ function VerifyLoginOTP() {
 
                 <p className="otp-description">
 
-                    A verification code has been sent to
-
-                    <br />
-
-                    <strong>
-
-                        {email}
-
-                    </strong>
+                    {usesApp ? (
+                        <>
+                            Open your authenticator app and enter the
+                            6-digit code for KAD Marketplace
+                            <br />
+                            <strong>{email}</strong>
+                        </>
+                    ) : (
+                        <>
+                            A verification code has been sent to
+                            <br />
+                            <strong>{email}</strong>
+                        </>
+                    )}
 
                 </p>
 
@@ -393,7 +399,8 @@ function VerifyLoginOTP() {
 
                 {/* RESEND */}
 
-                <div className="resend">
+                {!usesApp && (
+<div className="resend">
 
                     Didn't receive the code?
 
@@ -426,6 +433,10 @@ function VerifyLoginOTP() {
                     </button>
 
                 </div>
+                )}
+                {usesApp && (
+                    <div className="resend">Lost your phone? Ask the super admin to reset your authenticator app.</div>
+                )}
 
 
                 {/* SECURITY NOTICE */}
