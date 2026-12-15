@@ -59,9 +59,12 @@ function AccessCodes() {
             show("error", "Type a code of 4 to 8 digits, or press Generate.");
             return;
         }
+        if (person.isOwner && !window.confirm("This changes YOUR OWN access code. The new code will be shown once on this page, so be ready to write it down. Continue?")) return;
         setBusy(`code-${person.id}`);
         try {
             const response = await api.put(`/admin-access/staff/${person.id}/code`, generate ? { generate: true } : { code });
+            /* own code changed: keep this session open with the new pass */
+            if (response.data.adminCodeToken) sessionStorage.setItem("kad_admin_code", response.data.adminCodeToken);
             setShown({ id: person.id, name: person.name, code: response.data.code });
             setDrafts((current) => ({ ...current, [person.id]: "" }));
             show("success", response.data.message);
