@@ -86,6 +86,20 @@ function AccessCodes() {
         }
     };
 
+    const resetAuthenticator = async (person) => {
+        if (!window.confirm(`Reset ${person.name}'s authenticator app? Their sign-in codes will go by email until they set it up again.`)) return;
+        setBusy(`totp-${person.id}`);
+        try {
+            const response = await api.delete(`/admin-access/staff/${person.id}/authenticator`);
+            show("success", response.data.message);
+            await load();
+        } catch (error) {
+            show("error", error.response?.data?.message || "Could not reset it.");
+        } finally {
+            setBusy("");
+        }
+    };
+
     const removeCode = async (person) => {
         if (!window.confirm(`Remove ${person.name}'s access code? They will not be able to open the admin panel.`)) return;
         setBusy(`remove-${person.id}`);
@@ -257,6 +271,15 @@ function AccessCodes() {
                                             {person.hasCode
                                                 ? <span style={{ color: "#166534", fontWeight: 600 }}>Code set</span>
                                                 : <span className="bip-bad">No code</span>}
+                                            <small className="bip-sub">
+                                                {person.authenticator ? "Authenticator app on" : "Sign-in codes by email"}
+                                                {person.authenticator && !person.isOwner && (
+                                                    <>
+                                                        {" "}
+                                                        <button type="button" className="bip-secondary" style={{ padding: "2px 8px", fontSize: 12 }} disabled={Boolean(busy)} onClick={() => resetAuthenticator(person)}>Reset</button>
+                                                    </>
+                                                )}
+                                            </small>
                                         </td>
                                         <td data-label="Set code" className="bip-action">
                                             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>

@@ -9,6 +9,7 @@
      docker exec kad-api node scripts/security-tool.js trust 1.2.3.4
      docker exec kad-api node scripts/security-tool.js untrust 1.2.3.4
      docker exec kad-api node scripts/security-tool.js list-trusted
+     docker exec kad-api node scripts/security-tool.js reset-authenticator
 
    unblock           removes an address from Blocked IPs
                      (the running site picks it up within a minute)
@@ -18,6 +19,7 @@
    trust             an address that is never blocked (also unblocks it)
    untrust           takes an address off the trusted list
    list-trusted      shows trusted addresses
+   reset-authenticator  main super admin lost the phone: sign-in codes go by email again
 ========================================================= */
 require("dotenv").config();
 
@@ -54,11 +56,17 @@ async function main() {
         const trustedIps = require("../services/trustedIps");
         await trustedIps.refresh();
         for (const row of trustedIps.all()) console.log(`${row.ip}\t${row.label || ""}`);
+    } else if (command === "reset-authenticator") {
+        const superAdmin = require("../services/superAdmin");
+        const ownerId = await superAdmin.getOwnerId({ fresh: true });
+        if (!ownerId) throw new Error("No super admin account found.");
+        await User.update({ totpSecret: null, totpEnabled: false, totpLastStep: 0 }, { where: { id: ownerId } });
+        console.log(`Super admin (#${ownerId}) authenticator app removed; sign-in codes go by email again.`);
     } else if (command === "list-blocked") {
         const rows = await BlockedIp.findAll({ order: [["createdAt", "DESC"]], limit: 30 });
         for (const row of rows) console.log(`${row.ipAddress}\t${row.createdAt.toISOString()}\t${row.reason || ""}`);
     } else {
-        console.log("Usage: node scripts/security-tool.js unblock <ip> | reset-owner-code | list-blocked | unlock-owner | trust <ip> | untrust <ip> | list-trusted");
+        console.log("Usage: node scripts/security-tool.js unblock <ip> | reset-owner-code | list-blocked | unlock-owner | trust <ip> | untrust <ip> | list-trusted | reset-authenticator");
     }
     await sequelize.close();
 }

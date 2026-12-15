@@ -154,7 +154,8 @@ const auth = async (req, res, next) => {
                         "twoFactorCode",
                         "twoFactorExpires",
                         "adminAccessCode",
-                        "emailVerifyToken"
+                        "emailVerifyToken",
+                        "totpSecret"
                     ]
 
                 },

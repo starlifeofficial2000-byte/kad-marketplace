@@ -148,6 +148,7 @@ import PermissionsPage from "./pages/admin/PermissionsPage";
 import AuditLogs from "./pages/admin/AuditLogs";
 import LoginHistory from "./pages/admin/LoginHistory";
 import AccessCodes from "./pages/admin/AccessCodes";
+import AuthenticatorApp from "./pages/admin/AuthenticatorApp";
 
 
 /* =========================================================
@@ -852,6 +853,13 @@ function App() {
                             path="access-codes"
                             element={
                                 <AccessCodes />
+                            }
+                        />
+
+                        <Route
+                            path="authenticator"
+                            element={
+                                <AuthenticatorApp />
                             }
                         />
 

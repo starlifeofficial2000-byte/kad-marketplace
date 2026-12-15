@@ -35,6 +35,9 @@ const {
 } = require("../services/securityRules");
 
 const superAdmin = require("../services/superAdmin");
+const totp = require("../services/totp");
+/* stored in twoFactorCode while an authenticator sign-in waits for its code */
+const TOTP_MARKER = "authenticator-app";
 
 /* wrong login/reset codes allowed per code before it is cancelled */
 const MAX_CODE_ATTEMPTS = 5;
@@ -2066,6 +2069,29 @@ const requires2FA =
 
         if (requires2FA) {
 
+            /* =============================================
+               AUTHENTICATOR APP (no email code)
+               Accounts with an authenticator app answer with
+               the app's 6-digit code instead of an emailed one,
+               so a stolen email inbox is not enough to sign in.
+            ============================================= */
+            if (user.totpEnabled && totp.decrypt(user.totpSecret)) {
+                user.twoFactorCode = TOTP_MARKER;
+                user.twoFactorExpires = new Date(
+                    Date.now() + Math.max(1, Number(OTP_EXPIRY_MINUTES) || 10) * 60 * 1000
+                );
+                user.otpAttempts = 0;
+                await user.save();
+                return res.status(200).json({
+                    success: true,
+                    requiresTwoFactor: true,
+                    requiresOTP: true,
+                    otpMethod: "authenticator",
+                    email: user.email,
+                    message: "Enter the 6-digit code from your authenticator app."
+                });
+            }
+
             console.log(
                 "OTP REQUIRED FOR:",
                 user.email
@@ -3041,10 +3067,12 @@ exports.verifyLoginOTP = async (req, res) => {
         try {
 
             validOTP =
-                await bcrypt.compare(
-                    normalizedOTP,
-                    user.twoFactorCode
-                );
+                user.twoFactorCode === TOTP_MARKER
+                    ? await totp.verifyUser(user, normalizedOTP)
+                    : await bcrypt.compare(
+                        normalizedOTP,
+                        user.twoFactorCode
+                    );
 
         } catch (otpError) {
 
@@ -3753,6 +3781,14 @@ exports.resendLoginOTP = async (req, res) => {
                 ? new Date(user.twoFactorExpires).getTime() -
                     Math.max(1, Number(OTP_EXPIRY_MINUTES) || 10) * 60 * 1000
                 : 0;
+
+        /* authenticator sign-ins never fall back to an emailed code */
+        if (user.twoFactorCode === TOTP_MARKER) {
+            return res.status(400).json({
+                success: false,
+                message: "Use the 6-digit code from your authenticator app. Lost your phone? Ask the super admin to reset it."
+            });
+        }
 
         if (
             !user.twoFactorCode ||

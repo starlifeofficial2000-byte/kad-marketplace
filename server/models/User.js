@@ -273,6 +273,22 @@ const User = sequelize.define(
             allowNull: true
         },
 
+        /* authenticator app sign-in (encrypted secret, last used 30 s step) */
+        totpSecret: {
+            type: DataTypes.STRING(255),
+            allowNull: true
+        },
+        totpEnabled: {
+            type: DataTypes.BOOLEAN,
+            allowNull: false,
+            defaultValue: false
+        },
+        totpLastStep: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            defaultValue: 0
+        },
+
         freeUploadsUsed: {
             type: DataTypes.INTEGER,
             allowNull: false,
@@ -291,5 +307,14 @@ const User = sequelize.define(
     }
 
 );
+
+/* the authenticator secret never leaves the server in an API answer */
+const baseToJSON = User.prototype.toJSON;
+User.prototype.toJSON = function toJSON() {
+    const data = baseToJSON.call(this);
+    delete data.totpSecret;
+    delete data.totpLastStep;
+    return data;
+};
 
 module.exports = User;

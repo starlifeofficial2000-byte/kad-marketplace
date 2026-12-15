@@ -25,6 +25,7 @@ import {
     FaTimes,
     FaUserShield,
     FaKey,
+    FaMobileAlt,
     FaClipboardList,
     FaHistory,
     FaFlag,
@@ -366,6 +367,13 @@ function Sidebar() {
             link: "/admin/access-codes",
             /* main super admin only (set by the access code gate) */
             show: sessionStorage.getItem("kad_admin_owner") === "1"
+        },
+
+        {
+            title: "Authenticator App",
+            icon: <FaMobileAlt />,
+            link: "/admin/authenticator",
+            show: true
         },
 
         {
