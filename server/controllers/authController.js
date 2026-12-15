@@ -1591,6 +1591,52 @@ exports.login = async (req, res) => {
         }
 
 
+        /* Staff and super admin accounts are never locked by wrong
+
+
+           passwords: an attacker could otherwise lock the owner out.
+
+
+           The attacker's address is blocked instead (3 wrong tries),
+
+
+           and admin sign-ins always need the emailed code. */
+
+
+        let lockExempt = false;
+
+
+        try {
+
+
+            lockExempt = (await superAdmin.isOwner(user.id)) || requiresTwoFactorAuthentication(user);
+
+
+        } catch {
+
+
+            lockExempt = false;
+
+
+        }
+
+
+        if (lockExempt && (user.lockUntil || user.loginAttempts)) {
+
+
+            user.loginAttempts = 0;
+
+
+            user.lockUntil = null;
+
+
+            await user.save();
+
+
+        }
+
+
+
         /* =================================================
            CHECK ACTIVE ACCOUNT LOCK
         ================================================= */
@@ -1754,6 +1800,7 @@ exports.login = async (req, res) => {
             ============================================= */
 
             if (
+                !lockExempt &&
                 user.loginAttempts >=
                 maxAttempts
             ) {
@@ -1993,10 +2040,7 @@ exports.login = async (req, res) => {
 
 const requires2FA =
     twoFactorEnabled ||
-    (
-        isAdmin &&
-        requireAdminTwoFactor
-    );
+    /* admin sign-ins always need the emailed code */ isAdmin;
 
 
         console.log(
@@ -2805,10 +2849,7 @@ exports.verifyLoginOTP = async (req, res) => {
 
         const requires2FA =
             twoFactorEnabled ||
-            (
-                isAdmin &&
-                requireAdminTwoFactor
-            );
+            /* admin sign-ins always need the emailed code */ isAdmin;
 
 
         console.log(
@@ -3625,10 +3666,7 @@ exports.resendLoginOTP = async (req, res) => {
 
         const requires2FA =
             twoFactorEnabled ||
-            (
-                isAdmin &&
-                requireAdminTwoFactor
-            );
+            /* admin sign-ins always need the emailed code */ isAdmin;
 
 
         console.log(

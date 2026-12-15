@@ -11,6 +11,7 @@
 
 const ipBlocklist = require("../services/ipBlocklist");
 const ipReputation = require("../services/ipReputation");
+const trustedIps = require("../services/trustedIps");
 const { cachedSecurityRules, getSecurityRules } = require("../services/securityRules");
 const { blockIp } = require("../services/securityGuard");
 
@@ -43,6 +44,9 @@ module.exports = async function ipGuard(req, res, next) {
 
     const ip = ipBlocklist.clientIp(req);
     if (!ip) return next();
+
+    /* the super admin's own addresses are never refused */
+    if (trustedIps.isTrusted(ip)) return next();
 
     if (ipBlocklist.isBlocked(ip)) {
         ipBlocklist.recordHit(ip);

@@ -60,4 +60,45 @@ router.put("/rules", auth, ownerOnly, wrap(async (req, res) => {
     res.json({ success: true, rules });
 }));
 
+/* trusted addresses: never blocked (main super admin only) */
+const trustedIps = require("../services/trustedIps");
+const { clientIp } = require("../services/securityGuard");
+
+router.get("/trusted-ips", auth, ownerOnly, wrap(async (req, res) => {
+    await trustedIps.refresh();
+    res.json({ success: true, trusted: trustedIps.all(), yourIp: clientIp(req) || "" });
+}));
+
+router.post("/trusted-ips", auth, ownerOnly, wrap(async (req, res) => {
+    const ip = String(req.body?.ip || clientIp(req) || "").trim();
+    let address;
+    try {
+        address = await trustedIps.add(ip, req.body?.label || "");
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+    }
+    await audit({
+        req,
+        adminId: req.user.id,
+        action: "TRUSTED_IP_ADDED",
+        entity: "Setting",
+        description: `Trusted address added: ${address}${req.body?.label ? ` (${String(req.body.label).slice(0, 80)})` : ""}`
+    });
+    res.json({ success: true, ip: address, trusted: trustedIps.all() });
+}));
+
+router.delete("/trusted-ips/:ip", auth, ownerOnly, wrap(async (req, res) => {
+    const removed = await trustedIps.remove(req.params.ip);
+    if (removed) {
+        await audit({
+            req,
+            adminId: req.user.id,
+            action: "TRUSTED_IP_REMOVED",
+            entity: "Setting",
+            description: `Trusted address removed: ${req.params.ip}`
+        });
+    }
+    res.json({ success: true, trusted: trustedIps.all() });
+}));
+
 module.exports = router;

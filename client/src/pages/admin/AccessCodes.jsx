@@ -28,6 +28,9 @@ function AccessCodes() {
     const [shown, setShown] = useState(null); // { id, name, code }
     const [drafts, setDrafts] = useState({});
     const [busy, setBusy] = useState("");
+    const [trusted, setTrusted] = useState([]);
+    const [yourIp, setYourIp] = useState("");
+    const [trustDraft, setTrustDraft] = useState("");
 
     const show = (type, text) => {
         setNotice({ type, text });
@@ -44,6 +47,13 @@ function AccessCodes() {
             setStaff(staffResponse.data.staff || []);
             setRules(rulesResponse.data.rules || null);
             setReputation(rulesResponse.data.ipReputation || null);
+            try {
+                const trustedResponse = await api.get("/admin-access/trusted-ips");
+                setTrusted(trustedResponse.data.trusted || []);
+                setYourIp(trustedResponse.data.yourIp || "");
+            } catch {
+                /* older server: no trusted list yet */
+            }
         } catch (error) {
             show("error", error.response?.data?.message || "Could not load access codes.");
         } finally {
@@ -103,6 +113,34 @@ function AccessCodes() {
         }
     };
 
+    const addTrusted = async (ip) => {
+        setBusy("trust-add");
+        try {
+            const response = await api.post("/admin-access/trusted-ips", { ip, label: ip === yourIp ? "My connection" : "" });
+            setTrusted(response.data.trusted || []);
+            setTrustDraft("");
+            show("success", `${response.data.ip} is now trusted and will never be blocked.`);
+        } catch (error) {
+            show("error", error.response?.data?.message || "Could not add the address.");
+        } finally {
+            setBusy("");
+        }
+    };
+
+    const removeTrusted = async (ip) => {
+        if (!window.confirm(`Stop trusting ${ip}?`)) return;
+        setBusy(`trust-${ip}`);
+        try {
+            const response = await api.delete(`/admin-access/trusted-ips/${encodeURIComponent(ip)}`);
+            setTrusted(response.data.trusted || []);
+            show("success", `${ip} is no longer trusted.`);
+        } catch (error) {
+            show("error", error.response?.data?.message || "Could not remove the address.");
+        } finally {
+            setBusy("");
+        }
+    };
+
     const saveAttempts = async (value) => {
         setBusy("rule-maxFailedLogins");
         try {
@@ -142,6 +180,51 @@ function AccessCodes() {
                     </div>
                 </div>
             )}
+
+            <div className="bip-card" style={{ marginBottom: 20 }}>
+                <h2>Trusted addresses</h2>
+                <p className="bip-help">
+                    Addresses on this list are never blocked: not by wrong passwords, not by the VPN check and not by
+                    Blocked IPs. Add your own home and phone connections so an attacker can never lock you out.
+                    {yourIp && <> You are connected from <strong>{yourIp}</strong>.</>}
+                    {" "}Mobile data addresses can change; add the new one when that happens.
+                </p>
+                {yourIp && !trusted.some((row) => row.ip === yourIp) && (
+                    <button type="button" className="bip-secondary" disabled={Boolean(busy)} onClick={() => addTrusted(yourIp)} style={{ marginBottom: 12 }}>
+                        Trust my current address ({yourIp})
+                    </button>
+                )}
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                    <input
+                        value={trustDraft}
+                        onChange={(event) => setTrustDraft(event.target.value)}
+                        placeholder="Another address, e.g. 154.160.1.20"
+                        aria-label="Address to trust"
+                        style={{ flex: "1 1 200px", padding: "8px 10px", borderRadius: 6, border: "1px solid #cbd5e1" }}
+                    />
+                    <button type="button" className="bip-secondary" disabled={Boolean(busy) || !trustDraft.trim()} onClick={() => addTrusted(trustDraft.trim())}>
+                        Add
+                    </button>
+                </div>
+                {trusted.length === 0 ? (
+                    <p className="bip-empty">No trusted addresses yet.</p>
+                ) : (
+                    <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
+                        {trusted.map((row) => (
+                            <li key={row.ip} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid #f1f5f9" }}>
+                                <span>
+                                    <strong>{row.ip}</strong>
+                                    {row.ip === yourIp && <span className="bip-tag you" style={{ marginLeft: 6 }}>You</span>}
+                                    {row.label && <small className="bip-sub">{row.label}</small>}
+                                </span>
+                                {!row.fromEnv && (
+                                    <button type="button" className="bip-secondary" disabled={Boolean(busy)} onClick={() => removeTrusted(row.ip)}>Remove</button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
 
             <div className="bip-card" style={{ marginBottom: 20 }}>
                 <h2>Staff with admin roles</h2>
