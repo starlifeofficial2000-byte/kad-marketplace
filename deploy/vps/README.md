@@ -60,3 +60,23 @@ stack env kad         edit the API settings (same names as on Railway)
 stack db-copy kad     copy the database from Railway again (replaces the copy here)
 bash /opt/apps/kad/deploy/vps/install.sh web-env    paste the website's VITE_ settings again
 ```
+
+## Security settings
+
+Add these with `stack env kad`, then `stack restart kad`:
+
+```
+SUPER_ADMIN_EMAIL=you@example.com     the main super admin's login email (only this account keeps Super Admin)
+PROXYCHECK_API_KEY=...                optional: free key from proxycheck.io for better VPN/scam detection
+```
+
+The main super admin's first admin access code is **2001**. Change it on Admin > Access Codes and give every
+staff member their own code there.
+
+If you are locked out (your own address got blocked, or you forgot your access code):
+
+```
+docker exec kad-api node scripts/security-tool.js list-blocked
+docker exec kad-api node scripts/security-tool.js unblock 1.2.3.4
+docker exec kad-api node scripts/security-tool.js reset-owner-code      code goes back to 2001
+```

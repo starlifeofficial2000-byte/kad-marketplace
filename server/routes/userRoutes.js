@@ -4,6 +4,8 @@ const router = express.Router();
 
 const auth = require("../middleware/auth");
 const permission = require("../middleware/permission");
+const { protectOwner, blockSuperRoleAssignment } = require("../services/superAdmin");
+const { requireRoleOtp } = require("../services/adminAccess");
 const upload = require("../middleware/uploadProfile");
 const accountController = require("../controllers/accountController");
 
@@ -101,11 +103,11 @@ router.get(
 router.put(
 
     "/admin/:id/role",
-
     auth,
-
-    permission("manage_users"),
-
+    protectOwner("change the role of"),
+    permission("manage_roles"),
+    blockSuperRoleAssignment,
+    requireRoleOtp,
     changeUserRole
 
 );
@@ -115,11 +117,9 @@ router.put(
 router.put(
 
     "/admin/:id/block",
-
     auth,
-
+    protectOwner("block"),
     permission("block_users"),
-
     blockUser
 
 );
@@ -143,11 +143,9 @@ router.put(
 router.delete(
 
     "/admin/:id",
-
     auth,
-
+    protectOwner("delete"),
     permission("delete_users"),
-
     deleteUser
 
 );

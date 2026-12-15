@@ -476,6 +476,68 @@ exports.updateProfile = async (req, res) => {
 
 
         /* ==========================================
+           EMAIL / PHONE CHECKS
+           - one account per phone number
+           - a new email must be confirmed again
+        ========================================== */
+
+        const authHelpers =
+            require("./authController").helpers;
+
+        const normalizedNewEmail =
+            String(email).trim().toLowerCase();
+
+        const emailChanged =
+            normalizedNewEmail !==
+            String(user.email || "").trim().toLowerCase();
+
+        const newPhoneKey =
+            authHelpers.phoneKeyOf(phone);
+
+        {
+            const { Op } = require("sequelize");
+            let problem = null;
+
+            if (emailChanged) {
+                const taken = await User.findOne({
+                    where: { email: normalizedNewEmail, id: { [Op.ne]: user.id } },
+                    attributes: ["id"]
+                });
+                if (taken) problem = "Another account already uses this email address.";
+            }
+
+            if (!problem && phone && !newPhoneKey) {
+                problem = "Enter a valid phone number.";
+            }
+
+            if (
+                !problem &&
+                newPhoneKey &&
+                newPhoneKey !== authHelpers.phoneKeyOf(user.phone) &&
+                (await require("../services/securityRules").getSecurityRules()).oneAccountPerPhone
+            ) {
+                const samePhone = await User.findOne({
+                    where: {
+                        id: { [Op.ne]: user.id },
+                        [Op.or]: [
+                            { phoneKey: newPhoneKey },
+                            { phone: { [Op.like]: `%${newPhoneKey}` } }
+                        ]
+                    },
+                    attributes: ["id"]
+                });
+                if (samePhone) problem = "Another account already uses this phone number. Only one account is allowed per phone number.";
+            }
+
+            if (problem) {
+                if (newProfileImageKey) {
+                    try { await deleteFromR2(newProfileImageKey); } catch {}
+                }
+                return res.status(400).json({ success: false, message: problem });
+            }
+        }
+
+        /* ==========================================
            SAVE OLD PROFILE IMAGE
         ========================================== */
 
@@ -489,25 +551,37 @@ exports.updateProfile = async (req, res) => {
 
         try {
 
+            const emailToken =
+                emailChanged
+                    ? authHelpers.newVerifyToken()
+                    : null;
+
             await user.update({
-
                 name,
-
-                email,
-
+                email: normalizedNewEmail,
                 phone,
-
+                phoneKey: newPhoneKey,
                 ghanaCard,
-
                 region,
-
                 city,
-
                 address,
-
-                profileImage
-
+                profileImage,
+                ...(emailChanged
+                    ? {
+                        emailVerified: false,
+                        emailVerifyToken: authHelpers.hashToken(emailToken),
+                        emailVerifyExpires: new Date(Date.now() + authHelpers.EMAIL_VERIFY_HOURS * 60 * 60 * 1000)
+                    }
+                    : {})
             });
+
+            if (emailChanged) {
+                try {
+                    await authHelpers.sendVerificationEmail(user, emailToken);
+                } catch (emailError) {
+                    console.error("EMAIL CHANGE VERIFICATION ERROR:", emailError.message);
+                }
+            }
 
         } catch (databaseError) {
 

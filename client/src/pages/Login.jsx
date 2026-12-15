@@ -280,6 +280,38 @@ function Login() {
             ==========================================
             */
 
+            /*
+            ==========================================
+            EMAIL NOT CONFIRMED YET
+            ==========================================
+            */
+
+            if (
+                error.response?.data?.code ===
+                "EMAIL_NOT_VERIFIED"
+            ) {
+                const resend = window.confirm(
+                    `${error.response.data.message}\n\nSend a new confirmation link to ${error.response.data.email || "your email"}?`
+                );
+
+                if (resend) {
+                    try {
+                        const sent = await api.post(
+                            "/auth/resend-verification",
+                            { email: error.response.data.email }
+                        );
+                        alert(sent.data?.message || "A new link has been sent.");
+                    } catch (sendError) {
+                        alert(
+                            sendError.response?.data?.message ||
+                            "Could not send a new link. Please try again later."
+                        );
+                    }
+                }
+
+                return;
+            }
+
             const serverMessage =
                 error.response?.data?.message;
 

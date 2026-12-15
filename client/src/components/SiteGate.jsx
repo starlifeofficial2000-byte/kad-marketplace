@@ -19,6 +19,7 @@ const OPEN_PATHS = [
     "/verify-reset",
     "/reset-password",
     "/verify-login-otp",
+    "/verify-email",
     "/about",
     "/contact",
     "/privacy-policy",

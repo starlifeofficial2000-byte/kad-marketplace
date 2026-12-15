@@ -11,6 +11,8 @@ const admin =
 
 const checkPermission =
     require("../middleware/checkPermission");
+const { guardRoleChange } = require("../services/superAdmin");
+const { requireRoleOtp } = require("../services/adminAccess");
 
 
 const roleController =
@@ -88,7 +90,8 @@ router.post(
     admin,
 
     checkPermission("manage_roles"),
-
+    guardRoleChange("create"),
+    requireRoleOtp,
     roleController.createRole
 
 );
@@ -107,7 +110,8 @@ router.put(
     admin,
 
     checkPermission("manage_roles"),
-
+    guardRoleChange("update"),
+    requireRoleOtp,
     roleController.updateRole
 
 );
@@ -126,7 +130,8 @@ router.put(
     admin,
 
     checkPermission("assign_roles"),
-
+    guardRoleChange("permissions"),
+    requireRoleOtp,
     roleController.assignPermissions
 
 );
@@ -145,7 +150,8 @@ router.delete(
     admin,
 
     checkPermission("manage_roles"),
-
+    guardRoleChange("delete"),
+    requireRoleOtp,
     roleController.deleteRole
 
 );

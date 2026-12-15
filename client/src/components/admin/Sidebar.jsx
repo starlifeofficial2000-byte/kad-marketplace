@@ -361,6 +361,14 @@ function Sidebar() {
         },
 
         {
+            title: "Access Codes",
+            icon: <FaKey />,
+            link: "/admin/access-codes",
+            /* main super admin only (set by the access code gate) */
+            show: sessionStorage.getItem("kad_admin_owner") === "1"
+        },
+
+        {
             title: "Support",
             icon: <FaLifeRing />,
             link: "/admin/support",
@@ -384,6 +392,7 @@ function Sidebar() {
     const handleLogout = () => {
 
         localStorage.removeItem("token");
+        sessionStorage.removeItem("kad_admin_code");
         localStorage.removeItem("user");
 
         navigate("/login");

@@ -14,6 +14,16 @@ const checkPermission = require(
     "../middleware/checkPermission"
 );
 
+/* main super admin protection + role change codes */
+const {
+    protectOwner,
+    blockSuperRoleAssignment
+} = require("../services/superAdmin");
+
+const {
+    requireRoleOtp
+} = require("../services/adminAccess");
+
 const {
     adminLimiter
 } = require("../middleware/rateLimiter");
@@ -412,7 +422,10 @@ router.get(
 router.put(
     "/users/:id/role",
     auth,
+    protectOwner("change the role of"),
     checkPermission("manage_roles"),
+    blockSuperRoleAssignment,
+    requireRoleOtp,
     changeUserRole
 );
 
@@ -424,6 +437,7 @@ router.put(
 router.put(
     "/users/:id/block",
     auth,
+    protectOwner("block"),
     checkPermission("manage_users"),
     blockUser
 );
@@ -448,7 +462,9 @@ router.put(
 router.put(
     "/users/:id/admin",
     auth,
+    protectOwner("change the role of"),
     checkPermission("manage_roles"),
+    requireRoleOtp,
     makeAdmin
 );
 
@@ -460,7 +476,9 @@ router.put(
 router.put(
     "/users/:id/remove-admin",
     auth,
+    protectOwner("remove the admin role of"),
     checkPermission("manage_roles"),
+    requireRoleOtp,
     removeAdmin
 );
 
@@ -472,6 +490,7 @@ router.put(
 router.delete(
     "/users/:id",
     auth,
+    protectOwner("delete"),
     checkPermission("manage_users"),
     deleteUser
 );
