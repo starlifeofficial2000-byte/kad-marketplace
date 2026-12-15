@@ -669,7 +669,10 @@ if (!registrationEnabled) {
                 passwordRules.security.minimumPasswordLength,
                 minimumPasswordLength
             );
-            const passwordProblem = checkPassword(passwordRules, password);
+            /* a confirmed sign-up was already checked when it started */
+            const passwordProblem = req._signupConfirmed
+                ? null
+                : checkPassword(passwordRules, password);
             if (passwordProblem) {
                 return res.status(400).json({
                     success: false,
@@ -849,14 +852,36 @@ if (!registrationEnabled) {
         ========================================== */
 
         const hashedPassword =
+            req._pendingPasswordHash ||
             await bcrypt.hash(
                 String(password),
                 10
             );
 
+        /* ==========================================
+           EMAIL CODE FIRST
+           The account is only created after the
+           6-digit code sent to this email is confirmed
+           (POST /api/auth/register/verify).
+        ========================================== */
 
-        const verifyToken =
-            newVerifyToken();
+        if (
+            securityRules.requireEmailVerification &&
+            !req._signupConfirmed
+        ) {
+            return startPendingRegistration(req, res, {
+                name: normalizedName,
+                email: normalizedEmail,
+                phone: normalizedPhone,
+                ghanaCard: normalizedGhanaCard,
+                region: normalizedRegion,
+                city: normalizedCity,
+                address: normalizedAddress,
+                passwordHash: hashedPassword
+            });
+        }
+
+        
 
         /* ==========================================
            CREATE USER
@@ -892,16 +917,13 @@ if (!registrationEnabled) {
                     "user",
                 status:
                     "active",
+                /* confirmed by the emailed code */
                 emailVerified:
-                    false,
+                    Boolean(req._signupConfirmed),
                 emailVerifyToken:
-                    securityRules.requireEmailVerification
-                        ? hashToken(verifyToken)
-                        : null,
+                    null,
                 emailVerifyExpires:
-                    securityRules.requireEmailVerification
-                        ? new Date(Date.now() + EMAIL_VERIFY_HOURS * 60 * 60 * 1000)
-                        : null,
+                    null,
                 registrationIp,
                 phoneKey
             });
@@ -969,12 +991,7 @@ if (!registrationEnabled) {
                 );
 
 
-            if (securityRules.requireEmailVerification) {
-                await sendVerificationEmail(
-                    user,
-                    verifyToken
-                );
-            } else if (registrationEmailEnabled) {
+            if (registrationEmailEnabled) {
                 const marketplaceSettings =
                     await getMarketplaceSettings();
 
@@ -1306,10 +1323,10 @@ ${marketplaceName}
         return res.status(201).json({
             success: true,
             requiresEmailVerification:
-                securityRules.requireEmailVerification,
+                false,
             message:
-                securityRules.requireEmailVerification
-                    ? `Account created. We sent a confirmation link to ${normalizedEmail}. Open it to verify your email, then sign in.`
+                req._signupConfirmed
+                    ? "Your email is confirmed and your account has been created. You can now sign in."
                     : "Account created successfully. A welcome email has been sent to your email address.",
             user:
                 formatUserResponse(user)
@@ -4836,4 +4853,166 @@ exports.helpers = {
     phoneKeyOf,
     sendVerificationEmail,
     EMAIL_VERIFY_HOURS
+};
+
+/* =========================================================
+   SIGN-UP WITH AN EMAILED CODE
+   1. POST /api/auth/register          checks the form, emails a
+                                       6-digit code, keeps the sign-up
+                                       as "pending" (no account yet)
+   2. POST /api/auth/register/verify   { email, otp } -> account created
+   3. POST /api/auth/register/resend   { email } -> new code
+========================================================= */
+
+const SIGNUP_CODE_MINUTES = 10;
+const SIGNUP_MAX_SENDS = 5;
+
+const sendSignupCode = async (email, name, code) => {
+    const safeName = escapeHtml(name || "there");
+    const link = `${SITE_URL}/register?verify=${encodeURIComponent(email)}`;
+    await sendEmail(
+        email,
+        `${code} is your KAD Marketplace sign-up code`,
+        `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:30px;background:#f7f9fc">
+            <div style="background:#ffffff;padding:30px;border-radius:12px;border:1px solid #e5e7eb">
+                <h2 style="margin-top:0;color:#0562be">KAD Marketplace</h2>
+                <p>Hello ${safeName},</p>
+                <p>Use this code to confirm your email and finish creating your account:</p>
+                <div style="margin:25px 0;padding:20px;text-align:center;background:#f1f5f9;border-radius:10px">
+                    <span style="font-size:34px;font-weight:bold;letter-spacing:8px;color:#0562be">${code}</span>
+                </div>
+                <p>The code works for ${SIGNUP_CODE_MINUTES} minutes. Your account is only created after you enter it.</p>
+                <p style="font-size:13px;color:#6b7280">Closed the page? Enter the code here: <a href="${link}">${link}</a></p>
+                <p style="font-size:13px;color:#6b7280">If you did not sign up, ignore this email. Never share this code.</p>
+            </div>
+        </div>`,
+        `Your KAD Marketplace sign-up code is ${code}. It works for ${SIGNUP_CODE_MINUTES} minutes.`
+    );
+};
+
+async function startPendingRegistration(req, res, data) {
+    const { PendingRegistration } = require("../models");
+    const code = generateOTP();
+    const now = new Date();
+    const values = {
+        email: data.email,
+        data: JSON.stringify(data),
+        codeHash: await bcrypt.hash(code, 10),
+        expiresAt: new Date(now.getTime() + SIGNUP_CODE_MINUTES * 60 * 1000),
+        attempts: 0,
+        lastSentAt: now,
+        ipAddress: clientIp(req) || null
+    };
+
+    const existing = await PendingRegistration.findOne({ where: { email: data.email } });
+    if (existing) {
+        if (existing.lastSentAt && now - new Date(existing.lastSentAt) < 60 * 1000) {
+            return res.status(429).json({
+                success: false,
+                message: "A code was sent less than a minute ago. Check your email (and spam folder), or wait a minute."
+            });
+        }
+        /* a new sign-up for the same email within the hour counts towards the send limit */
+        const recent = now - new Date(existing.createdAt) < 60 * 60 * 1000;
+        const sends = recent ? (Number(existing.sends) || 0) + 1 : 1;
+        if (sends > SIGNUP_MAX_SENDS) {
+            return res.status(429).json({ success: false, message: "Too many codes requested for this email. Try again in an hour." });
+        }
+        await existing.update({ ...values, sends, ...(recent ? {} : { createdAt: now }) });
+    } else {
+        await PendingRegistration.create({ ...values, sends: 1 });
+    }
+
+    try {
+        await sendSignupCode(data.email, data.name, code);
+    } catch (error) {
+        console.error("SIGN-UP CODE EMAIL ERROR:", error);
+        return res.status(500).json({ success: false, message: "We could not send the code to your email. Please try again." });
+    }
+
+    return res.status(200).json({
+        success: true,
+        requiresOtp: true,
+        requiresEmailVerification: true,
+        email: data.email,
+        message: `We sent a 6-digit code to ${data.email}. Enter it to finish creating your account.`
+    });
+}
+
+exports.verifyRegistration = async (req, res) => {
+    try {
+        const { PendingRegistration } = require("../models");
+        const email = String(req.body?.email || "").trim().toLowerCase();
+        const code = String(req.body?.otp || req.body?.code || "").trim();
+
+        if (!email || !/^\d{6}$/.test(code)) {
+            return res.status(400).json({ success: false, message: "Enter the 6-digit code from your email." });
+        }
+
+        const pending = await PendingRegistration.findOne({ where: { email } });
+        if (!pending) {
+            const failure = await recordFailure(req, "sign-up code for unknown email");
+            return res.status(failure.blocked ? 403 : 400).json({
+                success: false,
+                message: failureMessage("No sign-up is waiting for this email. Please fill in the sign-up form again.", failure)
+            });
+        }
+
+        if (new Date(pending.expiresAt).getTime() < Date.now()) {
+            return res.status(400).json({ success: false, code: "CODE_EXPIRED", message: "This code has expired. Ask for a new code." });
+        }
+
+        if (!(await bcrypt.compare(code, pending.codeHash))) {
+            pending.attempts = (Number(pending.attempts) || 0) + 1;
+            if (pending.attempts >= MAX_CODE_ATTEMPTS) {
+                pending.expiresAt = new Date(0);
+            }
+            await pending.save();
+            const failure = await recordFailure(req, "wrong sign-up code");
+            return res.status(failure.blocked ? 403 : 400).json({
+                success: false,
+                code: failure.blocked ? "IP_BLOCKED" : undefined,
+                message: pending.attempts >= MAX_CODE_ATTEMPTS
+                    ? failureMessage("Too many wrong codes. Ask for a new code.", failure)
+                    : failureMessage("Wrong code.", failure)
+            });
+        }
+
+        clearFailures(req);
+
+        /* create the account now, running every sign-up check again */
+        const data = JSON.parse(pending.data);
+        await pending.destroy();
+        req.body = {
+            name: data.name,
+            email: data.email,
+            phone: data.phone,
+            ghanaCard: data.ghanaCard,
+            region: data.region,
+            city: data.city,
+            address: data.address,
+            password: "confirmed"
+        };
+        req._signupConfirmed = true;
+        req._pendingPasswordHash = data.passwordHash;
+        return exports.register(req, res);
+    } catch (error) {
+        console.error("VERIFY SIGN-UP ERROR:", error);
+        return res.status(500).json({ success: false, message: "Unable to finish creating your account right now." });
+    }
+};
+
+exports.resendRegistrationCode = async (req, res) => {
+    try {
+        const { PendingRegistration } = require("../models");
+        const email = String(req.body?.email || "").trim().toLowerCase();
+        const pending = email ? await PendingRegistration.findOne({ where: { email } }) : null;
+        if (!pending) {
+            return res.status(400).json({ success: false, message: "No sign-up is waiting for this email. Please fill in the sign-up form again." });
+        }
+        return startPendingRegistration(req, res, JSON.parse(pending.data));
+    } catch (error) {
+        console.error("RESEND SIGN-UP CODE ERROR:", error);
+        return res.status(500).json({ success: false, message: "Unable to send a new code right now." });
+    }
 };

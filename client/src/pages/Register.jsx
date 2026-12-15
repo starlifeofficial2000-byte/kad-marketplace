@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../config/axios";
 import "./Register.css";
 
@@ -8,6 +8,11 @@ function Register() {
     const [formData, setFormData] = useState({ username: "", email: "", password: "" });
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const [params] = useSearchParams();
+    /* step 2: the 6-digit code emailed to the person */
+    const [codeEmail, setCodeEmail] = useState(() => (params.get("verify") || "").trim().toLowerCase());
+    const [code, setCode] = useState("");
+    const [info, setInfo] = useState("");
 
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -43,6 +48,11 @@ function Register() {
                 email,
                 password,
             });
+            if (response.data?.requiresOtp) {
+                setCodeEmail(response.data.email || email);
+                setInfo(response.data.message);
+                return;
+            }
             navigate("/login", {
                 state: { registrationSuccess: response.data?.message || "Account created. Please log in." },
             });
@@ -55,6 +65,77 @@ function Register() {
             setLoading(false);
         }
     };
+
+    const confirmCode = async (event) => {
+        event.preventDefault();
+        const value = code.replace(/\D/g, "");
+        if (value.length !== 6) {
+            setErrorMessage("Enter the 6-digit code from your email.");
+            return;
+        }
+        try {
+            setLoading(true);
+            setErrorMessage("");
+            const response = await api.post("/auth/register/verify", { email: codeEmail, otp: value });
+            navigate("/login", {
+                state: { registrationSuccess: response.data?.message || "Account created. Please log in." },
+            });
+        } catch (error) {
+            setCode("");
+            setErrorMessage(error.response?.data?.message || "Could not check the code. Please try again.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const resendCode = async () => {
+        try {
+            setLoading(true);
+            setErrorMessage("");
+            const response = await api.post("/auth/register/resend", { email: codeEmail });
+            setInfo(response.data?.message || "A new code has been sent.");
+        } catch (error) {
+            setErrorMessage(error.response?.data?.message || "Could not send a new code.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    if (codeEmail) {
+        return (
+            <div className="register-page">
+                <div className="register-card">
+                    <h1>Confirm your email</h1>
+                    <p>{info || `Enter the 6-digit code we sent to ${codeEmail}.`} Check your spam folder if you can't find it.</p>
+                    {errorMessage && <div className="register-error" role="alert">{errorMessage}</div>}
+                    <form onSubmit={confirmCode}>
+                        <label htmlFor="register-code">Code</label>
+                        <input
+                            id="register-code"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={6}
+                            placeholder="6-digit code"
+                            value={code}
+                            onChange={(event) => { setCode(event.target.value.replace(/\D/g, "")); setErrorMessage(""); }}
+                            style={{ fontSize: 22, letterSpacing: 8, textAlign: "center" }}
+                            autoFocus
+                            required
+                        />
+                        <button type="submit" disabled={loading}>
+                            {loading ? "Checking…" : "Confirm and create account"}
+                        </button>
+                    </form>
+                    <p className="login-link">
+                        No code? <button type="button" onClick={resendCode} disabled={loading} style={{ background: "none", border: 0, color: "#0562be", cursor: "pointer", padding: 0, fontWeight: 600 }}>Send a new code</button>
+                        {" · "}
+                        <button type="button" onClick={() => { setCodeEmail(""); setCode(""); setInfo(""); setErrorMessage(""); }} style={{ background: "none", border: 0, color: "#0562be", cursor: "pointer", padding: 0, fontWeight: 600 }}>Change details</button>
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="register-page">

@@ -36,7 +36,9 @@
 		root * /srv
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@html path / /index.html
+		# Every page address (/admin/dashboard, /login ...) is index.html too, so none
+		# of them may be cached; otherwise phones keep showing an old version of the site.
+		@html not path /assets/*
 		header @html Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server

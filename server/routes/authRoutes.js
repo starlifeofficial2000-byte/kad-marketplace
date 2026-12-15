@@ -45,6 +45,19 @@ router.post(
     authController.register
 );
 
+/* sign-up code: account is created only after this */
+router.post(
+    "/register/verify",
+    codeLimiter,
+    authController.verifyRegistration
+);
+
+router.post(
+    "/register/resend",
+    emailLimiter,
+    authController.resendRegistrationCode
+);
+
 router.post(
     "/login",
     loginLimiter,
