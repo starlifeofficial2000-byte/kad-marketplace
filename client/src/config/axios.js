@@ -11,6 +11,7 @@ CENTRAL API CLIENT
    ENVIRONMENT
 ===================================================== */
 import SERVER_URL from "./server";
+import { askForCode } from "../utils/securityPrompt";
 const API_URL = `${SERVER_URL}/api`;
 
 /* =====================================================
@@ -51,6 +52,33 @@ if (import.meta.env.DEV) {
     );
 }
 
+
+/* =====================================================
+   SECURITY HEADERS
+   - X-Admin-Code: pass from the admin access code (this tab only)
+   - X-Role-OTP: code emailed to the super admin for role changes
+===================================================== */
+
+const ADMIN_CODE_KEY = "kad_admin_code";
+
+const roleOtp = {
+    code: null,
+    until: 0,
+    sentAt: 0,
+    asking: null
+};
+
+const describeRequest = (config) => {
+    const method = String(config?.method || "").toUpperCase();
+    const url = String(config?.url || "");
+    if (/\/role$/.test(url)) return "change a user's role";
+    if (/\/remove-admin$/.test(url)) return "remove a user's admin role";
+    if (/\/admin$/.test(url)) return "make a user an admin";
+    if (/\/permissions$/.test(url)) return "change a role's permissions";
+    if (url.startsWith("/roles")) return method === "DELETE" ? "delete a role" : method === "POST" ? "create a role" : "edit a role";
+    if (url.startsWith("/permissions")) return method === "DELETE" ? "delete a permission" : method === "POST" ? "create a permission" : "edit a permission";
+    return `${method} ${url}`;
+};
 
 /* =====================================================
    CREATE AXIOS INSTANCE
@@ -97,6 +125,33 @@ api.interceptors.request.use(
 
             config.headers.Authorization =
                 `Bearer ${token}`;
+        }
+
+        /*
+        =================================================
+        ADMIN ACCESS CODE PASS + ROLE CHANGE CODE
+        =================================================
+        */
+
+        const adminCode =
+            sessionStorage.getItem(ADMIN_CODE_KEY);
+
+        if (adminCode) {
+            config.headers =
+                config.headers || {};
+            config.headers["X-Admin-Code"] =
+                adminCode;
+        }
+
+        if (
+            roleOtp.code &&
+            Date.now() < roleOtp.until &&
+            !config.headers?.["X-Role-OTP"]
+        ) {
+            config.headers =
+                config.headers || {};
+            config.headers["X-Role-OTP"] =
+                roleOtp.code;
         }
 
 
@@ -261,6 +316,122 @@ api.interceptors.response.use(
 
         const requestConfig =
             error.config;
+
+        const errorCode =
+            responseData?.code;
+
+        /*
+        =================================================
+        ADMIN ACCESS CODE NEEDED
+        =================================================
+        */
+
+        if (
+            status === 403 &&
+            errorCode === "ADMIN_CODE_REQUIRED"
+        ) {
+            sessionStorage.removeItem(ADMIN_CODE_KEY);
+            window.dispatchEvent(
+                new Event("kad:admin-code-required")
+            );
+        }
+
+        /*
+        =================================================
+        SIGNED OUT BY THE SERVER
+        =================================================
+        */
+
+        if (
+            status === 401 &&
+            (errorCode === "ACCOUNT_REMOVED" ||
+                errorCode === "SESSION_ENDED")
+        ) {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+            sessionStorage.removeItem(ADMIN_CODE_KEY);
+
+            if (!window.location.pathname.startsWith("/login")) {
+                window.location.assign("/login");
+            }
+        }
+
+        /*
+        =================================================
+        ROLE CHANGE NEEDS THE SUPER ADMIN'S EMAILED CODE
+        =================================================
+        */
+
+        if (
+            status === 428 &&
+            requestConfig &&
+            (errorCode === "ROLE_OTP_REQUIRED" ||
+                errorCode === "ROLE_OTP_INVALID") &&
+            (requestConfig._roleOtpTries || 0) < 3
+        ) {
+            return (async () => {
+                if (!roleOtp.asking) {
+                    roleOtp.asking = (async () => {
+                        roleOtp.code = null;
+
+                        const needNewCode =
+                            errorCode === "ROLE_OTP_REQUIRED" ||
+                            Date.now() - roleOtp.sentAt > 9 * 60 * 1000;
+
+                        let note = responseData?.message || "";
+
+                        if (needNewCode) {
+                            try {
+                                const sent = await api.post(
+                                    "/admin-access/role-otp",
+                                    { action: describeRequest(requestConfig) }
+                                );
+                                roleOtp.sentAt = Date.now();
+                                note = sent.data?.message || "A code was sent to the super admin.";
+                            } catch (sendError) {
+                                if (sendError.response?.status !== 429) {
+                                    window.alert(
+                                        sendError.response?.data?.message ||
+                                        "Could not send the role change code."
+                                    );
+                                    return null;
+                                }
+                                note = sendError.response?.data?.message || note;
+                            }
+                        }
+
+                        const value = await askForCode({
+                            title: "Super admin approval needed",
+                            message: `${note} Enter the code from the super admin's email to continue.`
+                        });
+
+                        if (value) {
+                            roleOtp.code = value;
+                            roleOtp.until = Date.now() + 9 * 60 * 1000;
+                        }
+
+                        return value;
+                    })().finally(() => {
+                        roleOtp.asking = null;
+                    });
+                }
+
+                const value = await roleOtp.asking;
+
+                if (!value) {
+                    return Promise.reject(error);
+                }
+
+                requestConfig._roleOtpTries =
+                    (requestConfig._roleOtpTries || 0) + 1;
+                requestConfig.headers =
+                    requestConfig.headers || {};
+                requestConfig.headers["X-Role-OTP"] =
+                    value;
+
+                return api(requestConfig);
+            })();
+        }
 
 
         /*

@@ -29,8 +29,9 @@ const AuditLog = sequelize.define(
             type:
                 DataTypes.INTEGER,
 
+            /* empty for visitor logs and for removed accounts */
             allowNull:
-                false
+                true
 
         },
 

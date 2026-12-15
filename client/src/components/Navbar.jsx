@@ -1158,6 +1158,10 @@ function Navbar() {
             "token"
         );
 
+        sessionStorage.removeItem(
+            "kad_admin_code"
+        );
+
 
         localStorage.removeItem(
             "user"

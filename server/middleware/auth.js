@@ -152,9 +152,9 @@ const auth = async (req, res, next) => {
                         "resetOTPExpires",
 
                         "twoFactorCode",
-
-                        "twoFactorExpires"
-
+                        "twoFactorExpires",
+                        "adminAccessCode",
+                        "emailVerifyToken"
                     ]
 
                 },
@@ -237,6 +237,23 @@ const auth = async (req, res, next) => {
 
             });
 
+        }
+
+        /* ==========================================
+           SIGNED OUT EVERYWHERE?
+           tokenVersion goes up on password reset and
+           when an account is removed.
+        ========================================== */
+
+        if (
+            (Number(decoded.tv) || 0) !==
+            (Number(user.tokenVersion) || 0)
+        ) {
+            return res.status(401).json({
+                success: false,
+                code: "SESSION_ENDED",
+                message: "Your session has ended. Please sign in again."
+            });
         }
 
 

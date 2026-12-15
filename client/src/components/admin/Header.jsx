@@ -38,6 +38,7 @@ function Header({
         }
 
         localStorage.removeItem("token");
+        sessionStorage.removeItem("kad_admin_code");
         localStorage.removeItem("user");
 
         window.location.href = "/login";

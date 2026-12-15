@@ -20,6 +20,70 @@ const {
     toBoolean
 } = require("../services/marketplaceSettingsService");
 
+const crypto = require("crypto");
+
+const {
+    recordFailure,
+    clearFailures,
+    failureMessage,
+    audit,
+    clientIp
+} = require("../services/securityGuard");
+
+const {
+    getSecurityRules
+} = require("../services/securityRules");
+
+const superAdmin = require("../services/superAdmin");
+
+/* wrong login/reset codes allowed per code before it is cancelled */
+const MAX_CODE_ATTEMPTS = 5;
+
+/* email verification link lifetime */
+const EMAIL_VERIFY_HOURS = 24;
+
+const SITE_URL = String(
+    process.env.SITE_URL || process.env.FRONTEND_URL || "https://kadmarket.com"
+).trim().replace(/\/+$/, "");
+
+const hashToken = (token) =>
+    crypto.createHash("sha256").update(String(token)).digest("hex");
+
+/* last 9 digits: 024 123 4567, +233 24 123 4567 and 233241234567 are the same number */
+const phoneKeyOf = (phone) => {
+    const digits = String(phone || "").replace(/\D/g, "");
+    return digits.length >= 9 ? digits.slice(-9) : null;
+};
+
+const escapeHtml = (value) =>
+    String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* sends the "confirm your email" link; returns true when sent */
+const sendVerificationEmail = async (user, token) => {
+    const link = `${SITE_URL}/verify-email?token=${encodeURIComponent(token)}`;
+    const name = escapeHtml(user.name || "there");
+    await sendEmail(
+        user.email,
+        "Confirm your KAD Marketplace email",
+        `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:30px;background:#f7f9fc">
+            <div style="background:#ffffff;padding:30px;border-radius:12px;border:1px solid #e5e7eb">
+                <h2 style="margin-top:0;color:#0562be">KAD Marketplace</h2>
+                <p>Hello ${name},</p>
+                <p>Thanks for creating an account. Please confirm your email address to finish signing up.</p>
+                <p style="text-align:center;margin:30px 0">
+                    <a href="${link}" style="background:#0562be;color:#ffffff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold">Confirm my email</a>
+                </p>
+                <p style="font-size:13px;color:#6b7280">Or open this link: <br><a href="${link}">${link}</a></p>
+                <p style="font-size:13px;color:#6b7280">The link works for ${EMAIL_VERIFY_HOURS} hours. If you did not create this account, ignore this email.</p>
+            </div>
+        </div>`,
+        `Confirm your KAD Marketplace email: ${link}`
+    );
+    return true;
+};
+
+const newVerifyToken = () => crypto.randomBytes(32).toString("hex");
+
 
 /* =========================================================
    CONFIGURATION
@@ -153,9 +217,10 @@ const ADMIN_PERMISSIONS = [
 ========================================================= */
 
 const generateOTP = () => {
-    return Math.floor(
-        100000 + Math.random() * 900000
-    ).toString();
+    /* cryptographically secure 6-digit code */
+    return String(
+        crypto.randomInt(100000, 1000000)
+    );
 };
 
 
@@ -171,7 +236,8 @@ const generateToken = (user) => {
     return jwt.sign(
         {
             id: user.id,
-            email: user.email
+            email: user.email,
+            tv: Number(user.tokenVersion) || 0
         },
         process.env.JWT_SECRET,
         {
@@ -706,6 +772,79 @@ if (!registrationEnabled) {
 
 
         /* ==========================================
+           ONE ACCOUNT PER PHONE NUMBER / NETWORK
+        ========================================== */
+
+        const securityRules =
+            await getSecurityRules();
+
+        const registrationIp =
+            clientIp(req) || null;
+
+        const phoneKey =
+            phoneKeyOf(normalizedPhone);
+
+        if (normalizedPhone && !phoneKey) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a valid phone number."
+            });
+        }
+
+        if (
+            securityRules.oneAccountPerPhone &&
+            phoneKey
+        ) {
+            const { Op } = require("sequelize");
+            const samePhone =
+                await User.findOne({
+                    where: {
+                        [Op.or]: [
+                            { phoneKey },
+                            { phone: { [Op.like]: `%${phoneKey}` } }
+                        ]
+                    },
+                    attributes: ["id"]
+                });
+
+            if (samePhone) {
+                return res.status(400).json({
+                    success: false,
+                    code: "PHONE_IN_USE",
+                    message: "An account with this phone number already exists. Only one account is allowed per phone number."
+                });
+            }
+        }
+
+        if (
+            securityRules.oneAccountPerIp &&
+            registrationIp
+        ) {
+            const sameNetwork =
+                await User.findOne({
+                    where: { registrationIp },
+                    attributes: ["id"]
+                }) ||
+                (AuditLog
+                    ? await AuditLog.findOne({
+                        where: {
+                            action: "USER_REGISTERED",
+                            ipAddress: registrationIp
+                        },
+                        attributes: ["id"]
+                    })
+                    : null);
+
+            if (sameNetwork) {
+                return res.status(400).json({
+                    success: false,
+                    code: "IP_HAS_ACCOUNT",
+                    message: "An account has already been created from this internet connection. Only one account is allowed per network. Please sign in to your existing account."
+                });
+            }
+        }
+
+        /* ==========================================
            HASH PASSWORD
         ========================================== */
 
@@ -715,6 +854,9 @@ if (!registrationEnabled) {
                 10
             );
 
+
+        const verifyToken =
+            newVerifyToken();
 
         /* ==========================================
            CREATE USER
@@ -746,13 +888,22 @@ if (!registrationEnabled) {
 
                 password:
                     hashedPassword,
-
                 role:
                     "user",
-
                 status:
-                    "active"
-
+                    "active",
+                emailVerified:
+                    false,
+                emailVerifyToken:
+                    securityRules.requireEmailVerification
+                        ? hashToken(verifyToken)
+                        : null,
+                emailVerifyExpires:
+                    securityRules.requireEmailVerification
+                        ? new Date(Date.now() + EMAIL_VERIFY_HOURS * 60 * 60 * 1000)
+                        : null,
+                registrationIp,
+                phoneKey
             });
 
 
@@ -780,12 +931,8 @@ if (!registrationEnabled) {
 
                     description:
                         `New user registered: ${user.email}`,
-
                     ipAddress:
-                        req.ip ||
-                        req.headers["x-forwarded-for"] ||
-                        "Unknown"
-
+                        registrationIp || "Unknown"
                 });
 
             }
@@ -822,8 +969,12 @@ if (!registrationEnabled) {
                 );
 
 
-            if (registrationEmailEnabled) {
-
+            if (securityRules.requireEmailVerification) {
+                await sendVerificationEmail(
+                    user,
+                    verifyToken
+                );
+            } else if (registrationEmailEnabled) {
                 const marketplaceSettings =
                     await getMarketplaceSettings();
 
@@ -1153,15 +1304,15 @@ ${marketplaceName}
         ========================================== */
 
         return res.status(201).json({
-
             success: true,
-
+            requiresEmailVerification:
+                securityRules.requireEmailVerification,
             message:
-                "Account created successfully. A welcome email has been sent to your email address.",
-
+                securityRules.requireEmailVerification
+                    ? `Account created. We sent a confirmation link to ${normalizedEmail}. Open it to verify your email, then sign in.`
+                    : "Account created successfully. A welcome email has been sent to your email address.",
             user:
                 formatUserResponse(user)
-
         });
 
 
@@ -1362,13 +1513,19 @@ exports.login = async (req, res) => {
                 normalizedEmail
             );
 
-            return res.status(401).json({
+            const failure =
+                await recordFailure(
+                    req,
+                    "unknown email"
+                );
 
+            return res.status(failure.blocked ? 403 : 401).json({
                 success: false,
-
-                message:
-                    "Invalid email or password."
-
+                code: failure.blocked ? "IP_BLOCKED" : undefined,
+                message: failureMessage(
+                    "Invalid email or password.",
+                    failure
+                )
             });
 
         }
@@ -1681,16 +1838,30 @@ exports.login = async (req, res) => {
              * Return the same generic message whether
              * the account exists or the password is wrong.
              */
+            const failure =
+                await recordFailure(
+                    req,
+                    "wrong password"
+                );
 
-            return res.status(401).json({
+            if (await superAdmin.isOwner(user.id)) {
+                await audit({
+                    req,
+                    action: "SUPER_ADMIN_LOGIN_FAILED",
+                    entity: "User",
+                    entityId: user.id,
+                    description: `Wrong password for the super admin account from ${clientIp(req) || "unknown IP"}.`
+                });
+            }
 
+            return res.status(failure.blocked ? 403 : 401).json({
                 success: false,
-
-                message:
-                    "Invalid email or password."
-
+                code: failure.blocked ? "IP_BLOCKED" : undefined,
+                message: failureMessage(
+                    "Invalid email or password.",
+                    failure
+                )
             });
-
         }
 
 
@@ -1703,6 +1874,26 @@ exports.login = async (req, res) => {
             user.email
         );
 
+
+        /* =================================================
+           EMAIL MUST BE CONFIRMED (new accounts)
+        ================================================= */
+
+        if (
+            !user.emailVerified &&
+            user.emailVerifyToken &&
+            (await getSecurityRules()).requireEmailVerification
+        ) {
+            return res.status(403).json({
+                success: false,
+                code: "EMAIL_NOT_VERIFIED",
+                email: user.email,
+                message:
+                    "Please confirm your email first. Open the link we sent to your email, or ask for a new link."
+            });
+        }
+
+        clearFailures(req);
 
         /*
          * Reset failed attempts after a successful
@@ -1903,15 +2094,14 @@ const requires2FA =
             user.twoFactorCode =
                 hashedOTP;
 
-
             user.twoFactorExpires =
                 new Date(
                     Date.now() +
-                    otpExpiryMinutes *
-                    60 *
-                    1000
+                    otpExpiryMinutes * 60 * 1000
                 );
 
+            /* a new code after a correct password gets fresh tries */
+            user.otpAttempts = 0;
 
             await user.save();
 
@@ -2453,13 +2643,18 @@ exports.verifyLoginOTP = async (req, res) => {
                 normalizedEmail
             );
 
-            return res.status(401).json({
+            const failure =
+                await recordFailure(
+                    req,
+                    "login code for unknown email"
+                );
 
+            return res.status(failure.blocked ? 403 : 401).json({
                 success: false,
-
-                message:
-                    "Invalid verification request."
-
+                message: failureMessage(
+                    "Invalid verification request.",
+                    failure
+                )
             });
 
         }
@@ -2829,40 +3024,43 @@ exports.verifyLoginOTP = async (req, res) => {
         ================================================= */
 
         if (!validOTP) {
-
             try {
-
                 await saveLoginHistory({
-
-                    userId:
-                        user.id,
-
+                    userId: user.id,
                     req,
-
-                    success:
-                        false
-
+                    success: false
                 });
-
             } catch (historyError) {
-
                 console.error(
                     "VERIFY OTP - FAILED LOGIN HISTORY ERROR:",
                     historyError
                 );
-
             }
 
+            /* a code can only be guessed a few times */
+            user.otpAttempts =
+                (Number(user.otpAttempts) || 0) + 1;
 
-            return res.status(400).json({
+            if (user.otpAttempts >= MAX_CODE_ATTEMPTS) {
+                user.twoFactorCode = null;
+                user.twoFactorExpires = null;
+            }
 
+            await user.save();
+
+            const failure =
+                await recordFailure(
+                    req,
+                    "wrong login code"
+                );
+
+            return res.status(failure.blocked ? 403 : 400).json({
                 success: false,
-
-                message:
-                    "Invalid verification code."
-
+                code: failure.blocked ? "IP_BLOCKED" : undefined,
+                message: user.twoFactorCode
+                    ? failureMessage("Invalid verification code.", failure)
+                    : failureMessage("Too many wrong codes. Please sign in again.", failure)
             });
-
         }
 
 
@@ -2880,25 +3078,20 @@ exports.verifyLoginOTP = async (req, res) => {
            CLEAR OTP
         ================================================= */
 
-        user.twoFactorCode =
-            null;
-
-        user.twoFactorExpires =
-            null;
-
+        user.twoFactorCode = null;
+        user.twoFactorExpires = null;
 
         /* =================================================
            RESET LOGIN SECURITY STATE
         ================================================= */
 
-        user.loginAttempts =
-            0;
-
-        user.lockUntil =
-            null;
-
+        user.loginAttempts = 0;
+        user.lockUntil = null;
+        user.otpAttempts = 0;
 
         await user.save();
+
+        clearFailures(req);
 
 
         /* =================================================
@@ -3492,19 +3685,41 @@ exports.resendLoginOTP = async (req, res) => {
 
 
         /* =================================================
+           ONLY AFTER A CORRECT PASSWORD
+           A new code is only sent while a sign-in that
+           passed the password step is waiting (code still
+           on the account, issued less than 15 minutes ago,
+           not used up by wrong guesses). Without this,
+           anyone could ask for codes and guess them.
+        ================================================= */
+
+        const challengeStarted =
+            user.twoFactorExpires
+                ? new Date(user.twoFactorExpires).getTime() -
+                    Math.max(1, Number(OTP_EXPIRY_MINUTES) || 10) * 60 * 1000
+                : 0;
+
+        if (
+            !user.twoFactorCode ||
+            !challengeStarted ||
+            Date.now() - challengeStarted > 15 * 60 * 1000 ||
+            (Number(user.otpAttempts) || 0) >= MAX_CODE_ATTEMPTS
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please sign in again with your email and password."
+            });
+        }
+
+        /* =================================================
            GENERATE OTP
         ================================================= */
 
         let otp;
 
-
         try {
-
-            otp =
-                generateOTP();
-
+            otp = generateOTP();
         } catch (otpGenerationError) {
-
             console.error(
                 "RESEND OTP - GENERATION ERROR:",
                 otpGenerationError
@@ -3980,19 +4195,46 @@ exports.forgotPassword = async (req, res) => {
             });
 
 
+        /* same answer whether or not the account exists */
+        const genericResponse = {
+            success: true,
+            message: "If an account exists for this email, a password reset code has been sent to it."
+        };
+
         if (!user) {
+            await recordFailure(
+                req,
+                "password reset for unknown email"
+            );
 
-            return res.status(404).json({
-                success: false,
-
-                message:
-                    "No account found with this email."
-            });
+            return res.status(200).json(genericResponse);
         }
 
+        const requestIp = clientIp(req) || "unknown IP";
 
-        const otp =
-            generateOTP();
+        await audit({
+            req,
+            action: "PASSWORD_RESET_REQUESTED",
+            entity: "User",
+            entityId: user.id,
+            description: `Password reset code requested for ${user.email} from ${requestIp}.`
+        });
+
+        if (await superAdmin.isOwner(user.id)) {
+            try {
+                const { SecurityAlert } = require("../models");
+                await SecurityAlert.create({
+                    userId: user.id,
+                    title: "Super admin password reset requested",
+                    description: `Someone asked to reset the super admin password from ${requestIp}. If this was not you, do not share the code.`,
+                    riskLevel: "High"
+                });
+            } catch (alertError) {
+                console.error("RESET ALERT ERROR:", alertError.message);
+            }
+        }
+
+        const otp = generateOTP();
 
         const hashedOTP =
             await bcrypt.hash(
@@ -4012,14 +4254,12 @@ exports.forgotPassword = async (req, res) => {
                 1000
             );
 
-        user.resetVerified =
-            false;
-
+        user.resetVerified = false;
+        user.otpAttempts = 0;
 
         await user.save();
 
-
-       await sendEmail(
+        await sendEmail(
     user.email,
     "KAD Marketplace Password Reset",
     `
@@ -4097,13 +4337,7 @@ exports.forgotPassword = async (req, res) => {
     `
 );
 
-        return res.status(200).json({
-
-            success: true,
-
-            message:
-                "Password reset code sent to your email."
-        });
+        return res.status(200).json(genericResponse);
 
     } catch (error) {
 
@@ -4164,15 +4398,20 @@ exports.verifyResetOTP = async (req, res) => {
 
 
         if (!user) {
+            const failure =
+                await recordFailure(
+                    req,
+                    "reset code for unknown email"
+                );
 
-            return res.status(404).json({
+            return res.status(failure.blocked ? 403 : 400).json({
                 success: false,
-
-                message:
-                    "User not found."
+                message: failureMessage(
+                    "Invalid verification code.",
+                    failure
+                )
             });
         }
-
 
         if (
             !user.resetOTP ||
@@ -4211,18 +4450,36 @@ exports.verifyResetOTP = async (req, res) => {
 
 
         if (!validOTP) {
+            /* a reset code can only be guessed a few times */
+            user.otpAttempts =
+                (Number(user.otpAttempts) || 0) + 1;
 
-            return res.status(400).json({
+            if (user.otpAttempts >= MAX_CODE_ATTEMPTS) {
+                user.resetOTP = null;
+                user.resetOTPExpires = null;
+                user.resetVerified = false;
+            }
+
+            await user.save();
+
+            const failure =
+                await recordFailure(
+                    req,
+                    "wrong password reset code"
+                );
+
+            return res.status(failure.blocked ? 403 : 400).json({
                 success: false,
-
-                message:
-                    "Invalid verification code."
+                code: failure.blocked ? "IP_BLOCKED" : undefined,
+                message: user.resetOTP
+                    ? failureMessage("Invalid verification code.", failure)
+                    : failureMessage("Too many wrong codes. Please request a new reset code.", failure)
             });
         }
 
+        clearFailures(req);
 
-        user.resetVerified =
-            true;
+        user.resetVerified = true;
 
         await user.save();
 
@@ -4294,15 +4551,26 @@ exports.resetPassword = async (req, res) => {
 
 
         if (!user) {
-
-            return res.status(404).json({
+            return res.status(403).json({
                 success: false,
-
-                message:
-                    "User not found."
+                message: "Password reset verification is required."
             });
         }
 
+        if (
+            !user.resetOTPExpires ||
+            new Date(user.resetOTPExpires).getTime() < Date.now()
+        ) {
+            user.resetVerified = false;
+            user.resetOTP = null;
+            user.resetOTPExpires = null;
+            await user.save();
+
+            return res.status(403).json({
+                success: false,
+                message: "Your reset session has expired. Please request a new code."
+            });
+        }
 
         if (!user.resetVerified) {
 
@@ -4334,20 +4602,27 @@ exports.resetPassword = async (req, res) => {
             );
 
 
-        user.password =
-            hashedPassword;
+        user.password = hashedPassword;
+        user.resetOTP = null;
+        user.resetOTPExpires = null;
+        user.resetVerified = false;
+        user.otpAttempts = 0;
+        user.loginAttempts = 0;
+        user.lockUntil = null;
 
-        user.resetOTP =
-            null;
-
-        user.resetOTPExpires =
-            null;
-
-        user.resetVerified =
-            false;
-
+        /* sign the account out everywhere */
+        user.tokenVersion =
+            (Number(user.tokenVersion) || 0) + 1;
 
         await user.save();
+
+        await audit({
+            req,
+            action: "PASSWORD_RESET_DONE",
+            entity: "User",
+            entityId: user.id,
+            description: `Password reset completed for ${user.email} from ${clientIp(req) || "unknown IP"}. All sessions were signed out.`
+        });
 
 
         return res.status(200).json({
@@ -4447,4 +4722,118 @@ exports.getCurrentUser = async (req, res) => {
                 "Unable to retrieve user."
         });
     }
+};
+/* =========================================================
+   VERIFY EMAIL (link from the sign-up email)
+   POST /api/auth/verify-email  { token }
+========================================================= */
+
+exports.verifyEmail = async (req, res) => {
+    try {
+        const token = String(req.body?.token || req.query?.token || "").trim();
+
+        if (!/^[a-f0-9]{64}$/i.test(token)) {
+            return res.status(400).json({
+                success: false,
+                message: "This confirmation link is not valid."
+            });
+        }
+
+        const user = await User.findOne({
+            where: { emailVerifyToken: hashToken(token) }
+        });
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "This confirmation link is not valid or was already used. Try signing in."
+            });
+        }
+
+        if (
+            user.emailVerifyExpires &&
+            new Date(user.emailVerifyExpires).getTime() < Date.now()
+        ) {
+            return res.status(400).json({
+                success: false,
+                code: "LINK_EXPIRED",
+                email: user.email,
+                message: "This confirmation link has expired. Ask for a new one from the sign-in page."
+            });
+        }
+
+        user.emailVerified = true;
+        user.emailVerifyToken = null;
+        user.emailVerifyExpires = null;
+        await user.save();
+
+        await audit({
+            req,
+            action: "EMAIL_VERIFIED",
+            entity: "User",
+            entityId: user.id,
+            description: `${user.email} confirmed their email address.`
+        });
+
+        return res.json({
+            success: true,
+            message: "Your email is confirmed. You can now sign in."
+        });
+    } catch (error) {
+        console.error("VERIFY EMAIL ERROR:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to confirm your email right now."
+        });
+    }
+};
+
+/* =========================================================
+   RESEND EMAIL CONFIRMATION LINK
+   POST /api/auth/resend-verification  { email }
+========================================================= */
+
+exports.resendVerification = async (req, res) => {
+    const genericResponse = {
+        success: true,
+        message: "If this email has an account that is not confirmed yet, a new confirmation link has been sent."
+    };
+
+    try {
+        const email = String(req.body?.email || "").trim().toLowerCase();
+        if (!email) {
+            return res.status(400).json({ success: false, message: "Email is required." });
+        }
+
+        const user = await User.findOne({ where: { email } });
+        if (!user || user.emailVerified || !user.emailVerifyToken) {
+            return res.json(genericResponse);
+        }
+
+        const token = newVerifyToken();
+        user.emailVerifyToken = hashToken(token);
+        user.emailVerifyExpires = new Date(Date.now() + EMAIL_VERIFY_HOURS * 60 * 60 * 1000);
+        await user.save();
+
+        try {
+            await sendVerificationEmail(user, token);
+        } catch (emailError) {
+            console.error("RESEND VERIFICATION EMAIL ERROR:", emailError);
+            return res.status(500).json({ success: false, message: "Could not send the email. Please try again later." });
+        }
+
+        return res.json(genericResponse);
+    } catch (error) {
+        console.error("RESEND VERIFICATION ERROR:", error);
+        return res.status(500).json({ success: false, message: "Unable to send the link right now." });
+    }
+};
+
+/* helpers shared with the profile page */
+exports.helpers = {
+    hashToken,
+    newVerifyToken,
+    phoneKeyOf,
+    sendVerificationEmail,
+    EMAIL_VERIFY_HOURS
 };

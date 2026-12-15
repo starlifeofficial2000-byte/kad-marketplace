@@ -136,6 +136,10 @@ const upload = multer({
    BACKUP SECURITY
 ===================================================== */
 
+/*
+ * Backups hold every account's data (including password hashes),
+ * and a restore can replace any account. Only the main super admin.
+ */
 const protectBackupRoutes = [
 
     auth,
@@ -144,7 +148,9 @@ const protectBackupRoutes = [
 
     checkPermission(
         "manage_security"
-    )
+    ),
+
+    require("../services/superAdmin").ownerOnly
 
 ];
 

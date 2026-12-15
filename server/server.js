@@ -523,7 +523,11 @@ const corsOptions = {
 
         "Authorization",
 
-        "X-Requested-With"
+        "X-Requested-With",
+
+        "X-Admin-Code",
+
+        "X-Role-OTP"
 
     ]
 
@@ -543,7 +547,7 @@ app.use(
 
 app.use(
 
-    require("./middleware/ipBlock")
+    require("./middleware/ipGuard")
 
 );
 
@@ -572,6 +576,19 @@ app.use(
         limit: "10mb"
 
     })
+
+);
+
+/* =========================================================
+
+   ADMIN ACCESS CODE
+   Admin APIs need the pass given for a correct access code.
+
+========================================================= */
+
+app.use(
+
+    require("./services/adminAccess").requireAdminCode
 
 );
 
@@ -619,9 +636,27 @@ app.use(
 
     "/uploads",
 
+    (req, res, next) => {
+
+        /*
+         * Uploaded files are only ever shown as images.
+         * A sandboxed, script-free policy stops an uploaded SVG/HTML
+         * file from running code on this domain.
+         */
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        res.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox");
+        next();
+
+    },
+
     express.static(
 
-        uploadDirectory
+        uploadDirectory,
+
+        {
+            dotfiles: "deny",
+            index: false
+        }
 
     )
 
@@ -1825,6 +1860,27 @@ io.use(
 
              */
 
+            /*
+             * Signed out everywhere (password reset, account removed)?
+             */
+            const socketUser =
+                await User.findByPk(
+                    numericUserId,
+                    { attributes: ["id", "status", "tokenVersion"] }
+                );
+
+            if (
+                !socketUser ||
+                socketUser.status === "blocked" ||
+                (Number(decoded.tv) || 0) !== (Number(socketUser.tokenVersion) || 0)
+            ) {
+                return next(
+                    new Error(
+                        "Session ended. Please sign in again."
+                    )
+                );
+            }
+
             socket.userId =
 
                 numericUserId;
@@ -2355,7 +2411,9 @@ app.use(
         "/api/roles",
         "/api/permissions",
         "/api/backups",
-        "/api/advertisements"
+        "/api/advertisements",
+        "/api/admin-access",
+        "/api/users/admin"
     ],
     require("./middleware/autoAudit")
 );
@@ -2365,6 +2423,24 @@ app.use(
     "/api/auth",
 
     authRoutes
+
+);
+
+/* visitor gate + location (public) */
+app.use(
+
+    "/api/visitor",
+
+    require("./routes/visitorRoutes")
+
+);
+
+/* admin access codes, role change codes, security rules */
+app.use(
+
+    "/api/admin-access",
+
+    require("./routes/adminAccessRoutes")
 
 );
 
@@ -3625,6 +3701,26 @@ const startServer =
                 "✅ Roles and permissions checked."
 
             );
+
+            /* ==============================================
+               SECURITY: one super admin, admin codes,
+               VPN / proxy lists
+            ============================================== */
+
+            try {
+                await require("./services/securityRules").getSecurityRules();
+                await require("./services/superAdmin").ensureUniqueSuperAdmin();
+                await require("./services/adminAccess").ensureOwnerCode();
+            } catch (error) {
+                console.error("⚠️ Security start-up check failed:", error.message);
+            }
+
+            require("./services/ipReputation").start();
+
+            /* picks up blocks/unblocks made outside this process (security tool) */
+            setInterval(() => {
+                require("./services/ipBlocklist").refresh().catch(() => {});
+            }, 60000).unref();
 
             /* ==============================================
 

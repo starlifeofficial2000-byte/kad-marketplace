@@ -4,6 +4,7 @@ const router = express.Router();
 
 const auth = require("../middleware/auth");
 const permission = require("../middleware/permission");
+const { requireRoleOtp } = require("../services/adminAccess");
 
 const permissionController = require("../controllers/permissionController");
 
@@ -34,7 +35,7 @@ router.post(
     auth,
 
     permission("manage_permissions"),
-
+    requireRoleOtp,
     permissionController.createPermission
 
 );
@@ -50,7 +51,7 @@ router.put(
     auth,
 
     permission("manage_permissions"),
-
+    requireRoleOtp,
     permissionController.updatePermission
 
 );
@@ -66,7 +67,7 @@ router.delete(
     auth,
 
     permission("manage_permissions"),
-
+    requireRoleOtp,
     permissionController.deletePermission
 
 );

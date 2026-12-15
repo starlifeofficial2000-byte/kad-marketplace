@@ -229,6 +229,50 @@ const User = sequelize.define(
            FREE PLAN USAGE
         ========================================== */
 
+        /* ==========================================
+           ACCOUNT SECURITY
+        ========================================== */
+
+        emailVerifyToken: {
+            type: DataTypes.STRING(128),
+            allowNull: true
+        },
+
+        emailVerifyExpires: {
+            type: DataTypes.DATE,
+            allowNull: true
+        },
+
+        registrationIp: {
+            type: DataTypes.STRING(64),
+            allowNull: true
+        },
+
+        /* last 9 digits of the phone number, to find the same number written differently */
+        phoneKey: {
+            type: DataTypes.STRING(20),
+            allowNull: true
+        },
+
+        /* raised to sign the user out everywhere */
+        tokenVersion: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            defaultValue: 0
+        },
+
+        otpAttempts: {
+            type: DataTypes.INTEGER,
+            allowNull: false,
+            defaultValue: 0
+        },
+
+        /* hashed admin panel access code */
+        adminAccessCode: {
+            type: DataTypes.STRING(100),
+            allowNull: true
+        },
+
         freeUploadsUsed: {
             type: DataTypes.INTEGER,
             allowNull: false,

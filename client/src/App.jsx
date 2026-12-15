@@ -9,6 +9,7 @@ import {
 
 import api from "./config/axios";
 import SiteGate from "./components/SiteGate";
+import LocationGate from "./components/LocationGate";
 
 /* ==========================================
    SEO
@@ -29,6 +30,7 @@ import ForgotPassword from "./pages/ForgotPassword";
 import VerifyReset from "./pages/VerifyReset";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyLoginOTP from "./pages/VerifyLoginOTP";
+import VerifyEmail from "./pages/VerifyEmail";
 
 /* ==========================================
    SELLER
@@ -145,6 +147,7 @@ import PermissionsPage from "./pages/admin/PermissionsPage";
 
 import AuditLogs from "./pages/admin/AuditLogs";
 import LoginHistory from "./pages/admin/LoginHistory";
+import AccessCodes from "./pages/admin/AccessCodes";
 
 
 /* =========================================================
@@ -409,6 +412,9 @@ function App() {
                 {/* Maintenance mode and guest browsing from Settings */}
                 <SiteGate />
 
+                {/* Location must be allowed before the website opens */}
+                <LocationGate>
+
                 <Routes>
 
 
@@ -470,6 +476,13 @@ function App() {
                         }
                     />
 
+
+                    <Route
+                        path="/verify-email"
+                        element={
+                            <VerifyEmail />
+                        }
+                    />
 
                     {/* =================================================
                         STORE
@@ -836,6 +849,13 @@ function App() {
                         />
 
                         <Route
+                            path="access-codes"
+                            element={
+                                <AccessCodes />
+                            }
+                        />
+
+                        <Route
                             path="login-history"
                             element={
                                 <LoginHistory />
@@ -1038,6 +1058,8 @@ function App() {
                     />
 
                 </Routes>
+
+                </LocationGate>
 
             </BrowserRouter>
 
