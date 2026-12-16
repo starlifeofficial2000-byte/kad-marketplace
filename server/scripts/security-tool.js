@@ -5,6 +5,7 @@
      docker exec kad-api node scripts/security-tool.js unblock 1.2.3.4
      docker exec kad-api node scripts/security-tool.js reset-owner-code
      docker exec kad-api node scripts/security-tool.js list-blocked
+     docker exec kad-api node scripts/security-tool.js unblock-crawlers
      docker exec kad-api node scripts/security-tool.js unlock-owner
      docker exec kad-api node scripts/security-tool.js trust 1.2.3.4
      docker exec kad-api node scripts/security-tool.js untrust 1.2.3.4
@@ -17,6 +18,9 @@
                      (the running site picks it up within a minute)
    reset-owner-code  sets the main super admin's access code back to 2001
    list-blocked      shows the 30 newest blocked addresses
+   unblock-crawlers  removes automatic blocks on verified search engine
+                     crawlers (Googlebot, Bingbot ...; checked by reverse +
+                     forward DNS). Blocks an admin added by hand stay.
    unlock-owner      clears a wrong-password lock on the main super admin
    trust             an address that is never blocked (also unblocks it)
    untrust           takes an address off the trusted list
@@ -38,6 +42,19 @@ async function main() {
     if (command === "unblock" && value) {
         const count = await BlockedIp.destroy({ where: { ipAddress: value.trim().toLowerCase() } });
         console.log(count ? `Unblocked ${value}.` : `${value} was not blocked.`);
+    } else if (command === "unblock-crawlers") {
+        const ipReputation = require("../services/ipReputation");
+        const rows = await BlockedIp.findAll({ where: { blockedBy: null }, attributes: ["id", "ipAddress"] });
+        let removed = 0;
+        for (const row of rows) {
+            const engine = await ipReputation.verifyCrawlerIp(row.ipAddress);
+            if (!engine) continue;
+            await BlockedIp.destroy({ where: { id: row.id, blockedBy: null } });
+            console.log(`Unblocked ${row.ipAddress} (verified ${engine} crawler).`);
+            removed++;
+        }
+        console.log(`Checked ${rows.length} automatic blocks, removed ${removed} search engine crawler address(es).` +
+            (removed ? " The running site picks it up within a minute." : ""));
     } else if (command === "reset-owner-code") {
         const superAdmin = require("../services/superAdmin");
         const ownerId = await superAdmin.getOwnerId({ fresh: true });
@@ -80,7 +97,7 @@ async function main() {
         const rows = await BlockedIp.findAll({ order: [["createdAt", "DESC"]], limit: 30 });
         for (const row of rows) console.log(`${row.ipAddress}\t${row.createdAt.toISOString()}\t${row.reason || ""}`);
     } else {
-        console.log("Usage: node scripts/security-tool.js unblock <ip> | reset-owner-code | list-blocked | unlock-owner | trust <ip> | untrust <ip> | list-trusted | reset-authenticator | scan-text [fix]");
+        console.log("Usage: node scripts/security-tool.js unblock <ip> | reset-owner-code | list-blocked | unblock-crawlers | unlock-owner | trust <ip> | untrust <ip> | list-trusted | reset-authenticator | scan-text [fix]");
     }
     await sequelize.close();
 }

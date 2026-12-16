@@ -8,6 +8,9 @@
 const net = require("net");
 
 let blocked = new Set();
+/* addresses an admin blocked by hand (Admin > Blocked IPs > Block address);
+   these always win, even over verified search engine crawlers */
+let manual = new Set();
 let loaded = false;
 const pendingHits = new Map();
 
@@ -45,13 +48,28 @@ const isPrivateIp = (value) => {
 
 const refresh = async () => {
     const { BlockedIp } = require("../models");
-    const rows = await BlockedIp.findAll({ attributes: ["ipAddress"] });
+    const rows = await BlockedIp.findAll({ attributes: ["ipAddress", "blockedBy"] });
     blocked = new Set(rows.map((row) => normalizeIp(row.ipAddress)));
+    manual = new Set(rows.filter((row) => row.blockedBy).map((row) => normalizeIp(row.ipAddress)));
     loaded = true;
     return blocked.size;
 };
 
 const isBlocked = (ip) => loaded && blocked.has(normalizeIp(ip));
+
+/* true when an admin added the address by hand (not the automatic guard) */
+const isManualBlock = (ip) => loaded && manual.has(normalizeIp(ip));
+
+/* removes an automatic block (never one an admin added by hand) */
+const removeAutomatic = async (ip) => {
+    const address = normalizeIp(ip);
+    if (!address || isManualBlock(address)) return false;
+    const { BlockedIp } = require("../models");
+    const count = await BlockedIp.destroy({ where: { ipAddress: address, blockedBy: null } });
+    blocked.delete(address);
+    await refresh();
+    return count > 0;
+};
 
 /* count blocked attempts, written to the database at most every 30 s */
 const recordHit = (ip) => {
@@ -85,5 +103,7 @@ module.exports = {
     clientIp,
     refresh,
     isBlocked,
+    isManualBlock,
+    removeAutomatic,
     recordHit
 };

@@ -225,35 +225,103 @@ async function checkIp(ip) {
 /* ---------------------------------------------------------
    Search engine crawlers (Google, Bing ...) run from data
    centres. They are let through only when the address really
-   belongs to them (reverse DNS, then forward DNS back to the IP).
+   belongs to them: the address's reverse DNS name must end in
+   the search engine's own domain AND that name must resolve
+   back to the same address (Google's and Bing's own advice).
+   The User-Agent is never trusted on its own, it is easy to fake.
+
+   Domains anyone can rent addresses under (for example
+   googleusercontent.com = Google Cloud servers) are NOT on the
+   list, otherwise any cloud server could pass as Googlebot.
 --------------------------------------------------------- */
-const CRAWLER_UA = /(googlebot|google-inspectiontool|adsbot-google|mediapartners-google|bingbot|duckduckbot|yandex(bot)?|applebot|facebookexternalhit|twitterbot|linkedinbot|whatsapp|slurp)/i;
-const CRAWLER_HOSTS = /\.(googlebot\.com|google\.com|googleusercontent\.com|search\.msn\.com|yandex\.(ru|net|com)|applebot\.apple\.com|facebook\.com|fbsv\.net|twttr\.com|linkedin\.com|duckduckgo\.com|yahoo\.net|crawl\.yahoo\.net)$/i;
-const crawlerCache = new Map();
+const CRAWLER_UA = /(googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|storebot-google|feedfetcher-google|google-site-verification|apis-google|bingbot|bingpreview|adidxbot|msnbot|yandex(bot)?|applebot|duckduckbot|slurp)/i;
+const CRAWLER_DOMAINS = [
+    { engine: "Google", pattern: /\.(googlebot\.com|google\.com)$/i },
+    { engine: "Bing", pattern: /\.search\.msn\.com$/i },
+    { engine: "Yandex", pattern: /\.yandex\.(ru|net|com)$/i },
+    { engine: "Apple", pattern: /\.applebot\.apple\.com$/i },
+    { engine: "Yahoo", pattern: /\.crawl\.yahoo\.net$/i }
+];
+const CRAWLER_OK_MS = 24 * 60 * 60 * 1000;
+const CRAWLER_NO_MS = 6 * 60 * 60 * 1000;
+const CRAWLER_ERROR_MS = 10 * 60 * 1000; // DNS hiccup: ask again soon
+const crawlerCache = new Map(); // ip -> { engine|null, at, ttl }
+const crawlerPending = new Map();
+
+const resolver = new dns.Resolver({ timeout: 2000, tries: 2 });
 
 const looksLikeCrawler = (userAgent) => CRAWLER_UA.test(String(userAgent || ""));
 
-async function isVerifiedCrawler(ip, userAgent) {
-    if (!looksLikeCrawler(userAgent) || !ip) return false;
-    const cached = crawlerCache.get(ip);
-    if (cached && Date.now() - cached.at < CACHE_MS) return cached.ok;
-    let ok = false;
+const engineForHost = (host) => {
+    const name = String(host || "").replace(/\.$/, "");
+    const match = CRAWLER_DOMAINS.find((entry) => entry.pattern.test(name));
+    return match ? match.engine : null;
+};
+
+/* forward DNS for a crawler host name, both IPv4 and IPv6 */
+async function forwardAddresses(host) {
+    const [v4, v6] = await Promise.allSettled([resolver.resolve4(host), resolver.resolve6(host)]);
+    const list = [];
+    if (v4.status === "fulfilled") list.push(...v4.value);
+    if (v6.status === "fulfilled") list.push(...v6.value);
+    return list.map((address) => address.toLowerCase());
+}
+
+/* the same address written the same way (IPv6 can be written several ways) */
+const sameAddress = (a, b) => {
+    if (a === b) return true;
+    if (!net.isIPv6(a) || !net.isIPv6(b)) return false;
     try {
-        const hosts = await dns.reverse(ip);
-        for (const host of hosts) {
-            if (!CRAWLER_HOSTS.test(host)) continue;
-            const forward = await dns.lookup(host, { all: true });
-            if (forward.some((entry) => entry.address === ip)) {
-                ok = true;
-                break;
-            }
-        }
+        const list = new net.BlockList();
+        list.addAddress(a, "ipv6");
+        return list.check(b, "ipv6");
     } catch {
-        ok = false;
+        return false;
     }
-    crawlerCache.set(ip, { ok, at: Date.now() });
-    if (crawlerCache.size > 5000) crawlerCache.delete(crawlerCache.keys().next().value);
-    return ok;
+};
+
+/*
+ * Name of the search engine that really owns this address
+ * ("Google", "Bing" ...), or null. Uses DNS only; the answer
+ * is cached so each address is looked up at most a few times a day.
+ */
+async function verifyCrawlerIp(ip) {
+    if (!ip || net.isIP(ip) === 0) return null;
+    const cached = crawlerCache.get(ip);
+    if (cached && Date.now() - cached.at < cached.ttl) return cached.engine;
+    if (crawlerPending.has(ip)) return crawlerPending.get(ip);
+
+    const promise = (async () => {
+        let engine = null;
+        let ttl = CRAWLER_NO_MS;
+        try {
+            const hosts = await resolver.reverse(ip);
+            for (const host of hosts) {
+                const candidate = engineForHost(host);
+                if (!candidate) continue;
+                const forward = await forwardAddresses(host.replace(/\.$/, ""));
+                if (forward.some((address) => sameAddress(address, ip.toLowerCase()))) {
+                    engine = candidate;
+                    break;
+                }
+            }
+            if (engine) ttl = CRAWLER_OK_MS;
+        } catch (error) {
+            /* no reverse name (ENOTFOUND) is a clear "no"; anything else may be a DNS hiccup */
+            ttl = error && error.code === "ENOTFOUND" ? CRAWLER_NO_MS : CRAWLER_ERROR_MS;
+        }
+        crawlerCache.set(ip, { engine, at: Date.now(), ttl });
+        if (crawlerCache.size > 5000) crawlerCache.delete(crawlerCache.keys().next().value);
+        return engine;
+    })().finally(() => crawlerPending.delete(ip));
+
+    crawlerPending.set(ip, promise);
+    return promise;
+}
+
+/* kept for older callers: true when the address is a verified crawler */
+async function isVerifiedCrawler(ip) {
+    return Boolean(await verifyCrawlerIp(ip));
 }
 
 function start() {
@@ -275,6 +343,10 @@ module.exports = {
     listMatch,
     looksLikeCrawler,
     isVerifiedCrawler,
+    verifyCrawlerIp,
     status,
-    _parseLine: parseLine
+    _parseLine: parseLine,
+    _engineForHost: engineForHost,
+    _resolver: resolver,
+    _crawlerCache: crawlerCache
 };
