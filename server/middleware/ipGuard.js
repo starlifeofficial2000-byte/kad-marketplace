@@ -6,14 +6,18 @@
    3. VPN / proxy / Tor / hosting / known attacker addresses
       are blocked on their first request and added to
       Admin > Blocked IPs.
-   Verified search engine crawlers may still read pages.
+   Verified search engine crawlers (Googlebot, Bingbot ...,
+   checked by reverse + forward DNS, never by User-Agent alone)
+   are let past the VPN / hosting check and are never added to
+   Blocked IPs automatically. A block an admin added by hand
+   still wins. Normal rate limits still apply to them.
 ========================================================= */
 
 const ipBlocklist = require("../services/ipBlocklist");
 const ipReputation = require("../services/ipReputation");
 const trustedIps = require("../services/trustedIps");
 const { cachedSecurityRules, getSecurityRules } = require("../services/securityRules");
-const { blockIp } = require("../services/securityGuard");
+const { blockIp, audit } = require("../services/securityGuard");
 
 /* server health checks only */
 const EXEMPT = new Set(["/api/health", "/api/status"]);
@@ -49,6 +53,24 @@ module.exports = async function ipGuard(req, res, next) {
     if (trustedIps.isTrusted(ip)) return next();
 
     if (ipBlocklist.isBlocked(ip)) {
+        /* blocked automatically earlier but really a search engine: take the block off */
+        if (!ipBlocklist.isManualBlock(ip)) {
+            const engine = await ipReputation.verifyCrawlerIp(ip);
+            if (engine) {
+                const removed = await ipBlocklist.removeAutomatic(ip).catch(() => false);
+                if (removed) {
+                    console.log(`🔎 ${ip} is a verified ${engine} crawler: automatic block removed`);
+                    audit({
+                        req,
+                        action: "IP_UNBLOCKED",
+                        entity: "BlockedIp",
+                        description: `Removed the automatic block on ${ip}: verified ${engine} search engine crawler (reverse + forward DNS)`,
+                        ipAddress: ip
+                    }).catch(() => {});
+                }
+                return next();
+            }
+        }
         ipBlocklist.recordHit(ip);
         return deny(
             req,
@@ -71,17 +93,18 @@ module.exports = async function ipGuard(req, res, next) {
 
     if (!rules.blockVpnAndProxies) return next();
 
-    /* search engines read public pages from data centres */
-    if (
-        (req.method === "GET" || req.method === "HEAD") &&
-        ipReputation.looksLikeCrawler(req.headers["user-agent"]) &&
-        (await ipReputation.isVerifiedCrawler(ip, req.headers["user-agent"]))
-    ) {
+    /* search engines read public pages from data centres; the
+       User-Agent only says when to check early, DNS decides */
+    if (ipReputation.looksLikeCrawler(req.headers["user-agent"]) && (await ipReputation.verifyCrawlerIp(ip))) {
         return next();
     }
 
     const result = await ipReputation.checkIp(ip);
     if (result.bad) {
+        /* Google also fetches with other User-Agents (page rendering,
+           previews): check DNS before blocking any address */
+        if (await ipReputation.verifyCrawlerIp(ip)) return next();
+
         await blockIp(ip, `${result.reason} (first visit: ${req.method} ${req.originalUrl.split("?")[0]})`.slice(0, 255), { req });
         return deny(
             req,

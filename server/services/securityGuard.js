@@ -53,6 +53,16 @@ async function blockIp(ip, reason, { req = null, blockedBy = null } = {}) {
     if (require("./trustedIps").isTrusted(address)) return false;
     if (ipBlocklist.isBlocked(address)) return true;
 
+    /* never block a verified search engine crawler automatically
+       (an admin can still block one by hand on Admin > Blocked IPs) */
+    if (!blockedBy) {
+        try {
+            if (await require("./ipReputation").verifyCrawlerIp(address)) return false;
+        } catch {
+            /* DNS trouble: carry on with the block */
+        }
+    }
+
     try {
         const { BlockedIp } = require("../models");
         const [row, created] = await BlockedIp.findOrCreate({
