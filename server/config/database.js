@@ -13,4 +13,7 @@ const sequelize = new Sequelize(
     }
 );
 
+/* Strip HTML/script from every text column before it is saved. */
+require("../services/inputSafety").installModelGuards(sequelize);
+
 module.exports = sequelize;

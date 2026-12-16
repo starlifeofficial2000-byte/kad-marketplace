@@ -226,24 +226,20 @@ function SEOManager({ settings }) {
 
                 document.head.appendChild(script);
 
-                const inlineScript =
-                    document.createElement("script");
+                /*
+                 * Set up gtag in code instead of an inline <script>,
+                 * so the Content-Security-Policy can block inline scripts.
+                 */
+                window.dataLayer = window.dataLayer || [];
 
-                inlineScript.setAttribute(
-                    "data-google-analytics-config",
-                    analyticsId
-                );
+                if (!window.gtag) {
+                    window.gtag = function gtag() {
+                        window.dataLayer.push(arguments);
+                    };
+                }
 
-                inlineScript.innerHTML = `
-                    window.dataLayer = window.dataLayer || [];
-                    function gtag(){dataLayer.push(arguments);}
-                    gtag('js', new Date());
-                    gtag('config', '${analyticsId}');
-                `;
-
-                document.head.appendChild(
-                    inlineScript
-                );
+                window.gtag("js", new Date());
+                window.gtag("config", analyticsId);
             }
         }
 
