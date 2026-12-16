@@ -6,6 +6,7 @@ const {
     sendEmail
 } = require("../services/emailService");
 const axios = require("axios");
+const { escapeHtml } = require("../services/superAdmin");
 const { v4: uuidv4 } = require("uuid");
 
 
@@ -659,7 +660,7 @@ try {
             </h3>
 
             <p>
-                Hello ${req.user.name || "Customer"},
+                Hello ${escapeHtml(req.user.name || "Customer")},
             </p>
 
             <p>
@@ -676,7 +677,7 @@ try {
 
                 <p>
                     <strong>Plan:</strong>
-                    ${plan.name}
+                    ${escapeHtml(plan.name)}
                 </p>
 
                 <p>
@@ -691,7 +692,7 @@ try {
 
                 <p>
                     <strong>Reference:</strong>
-                    ${payment.reference}
+                    ${escapeHtml(payment.reference)}
                 </p>
 
                 <p>

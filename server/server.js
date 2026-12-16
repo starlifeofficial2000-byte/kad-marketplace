@@ -288,6 +288,46 @@ app.use(
 
             policy: "cross-origin"
 
+        },
+
+        /*
+         * Same rules as deploy/vps/Caddyfile, used when this server
+         * also serves the website (client/dist). No inline scripts and
+         * no scripts from other sites except Google Analytics / Meta.
+         */
+        contentSecurityPolicy: {
+
+            useDefaults: false,
+
+            directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'", "https://www.googletagmanager.com", "https://www.google-analytics.com", "https://connect.facebook.net"],
+                styleSrc: ["'self'", "'unsafe-inline'"],
+                imgSrc: ["'self'", "data:", "blob:", "https:"],
+                mediaSrc: ["'self'", "data:", "blob:", "https:"],
+                fontSrc: ["'self'", "data:"],
+                connectSrc: ["'self'", "https:", "wss:"],
+                frameSrc: ["'self'", "https://www.youtube.com", "https://www.googletagmanager.com"],
+                workerSrc: ["'self'", "blob:"],
+                objectSrc: ["'none'"],
+                baseUri: ["'self'"],
+                formAction: ["'self'", "https://checkout.paystack.com"],
+                frameAncestors: ["'self'"],
+                upgradeInsecureRequests: []
+            }
+
+        },
+
+        referrerPolicy: {
+
+            policy: "strict-origin-when-cross-origin"
+
+        },
+
+        crossOriginOpenerPolicy: {
+
+            policy: "same-origin-allow-popups"
+
         }
 
     })
@@ -577,6 +617,18 @@ app.use(
 
     })
 
+);
+
+/* =========================================================
+   INPUT SAFETY
+   Removes HTML tags, <script> blocks and javascript: links from
+   everything people type (names, titles, messages, reviews ...).
+   Passwords and codes are left exactly as typed.
+   services/inputSafety.js also guards every database save.
+========================================================= */
+
+app.use(
+    require("./services/inputSafety").requestCleaner
 );
 
 /* =========================================================

@@ -1,3 +1,4 @@
+const { escapeHtml } = require("../services/superAdmin");
 const {
     Subscription,
     SubscriptionPlan
@@ -792,7 +793,7 @@ const subscribeToPlan = async (req, res) => {
                             <h3>Subscription Details</h3>
 
                             <p>
-                                <strong>Plan:</strong> ${planName}<br>
+                                <strong>Plan:</strong> ${escapeHtml(planName)}<br>
                                 <strong>Price:</strong> GHS ${Number(plan.price || 0).toFixed(2)}<br>
                                 <strong>Duration:</strong> ${duration} days<br>
                                 <strong>Start Date:</strong> ${start}<br>
